@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#161A31">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="A free buzzer for game night. Everyone joins with a room code, first buzz locks everyone else out, and the host keeps score.">
+<title>Game Night Buzzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Big+Shoulders+Display:wght@700;900&display=swap">
+<style>
+/* Layout: one-screen studio console. Score strip on top, status line, giant buzzer, host desk below. Deliberately single dark theme. */
+:root {
+  --bg: #0C0F1E;
+  --panel: #161A31;
+  --panel-2: #1E2342;
+  --line: #2C3260;
+  --fg: #F3F1E8;
+  --muted: #9CA1C6;
+  --accent: #FFC94A;
+  --ok: #3DDC97;
+  --bad: #FF6464;
+  --display: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
+  --body: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--body);
+  font-size: 16px;
+  -webkit-tap-highlight-color: transparent;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--panel); }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.app { min-height: 100%; display: flex; flex-direction: column; }
+
+/* Score strip */
+.board { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
+.board-inner { display: flex; gap: 8px; overflow-x: auto; padding-block: 10px; scrollbar-width: none; }
+.board-inner::-webkit-scrollbar { display: none; }
+.chip { flex: 0 0 auto; min-width: 74px; display: flex; flex-direction: column; gap: 2px; padding: 6px 10px 6px 12px; border-radius: 10px; background: var(--panel-2); position: relative; overflow: hidden; border: 2px solid transparent; }
+.chip::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--c); }
+.chip.is-up { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, var(--panel-2)); }
+.chip.is-away { opacity: .45; }
+.chip.is-me .chip-name::after { content: " (you)"; color: var(--muted); font-weight: 400; }
+.chip-name { font-size: 12px; font-weight: 600; white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.chip-score { font-family: var(--display); font-weight: 900; font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; }
+.board-empty { color: var(--muted); font-size: 13px; padding-block: 16px; }
+
+/* Main stage */
+.stage { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 18px; padding-block: 20px 24px; }
+.status { text-align: center; min-height: 86px; display: flex; flex-direction: column; justify-content: center; gap: 4px; max-width: 100%; }
+.status-kicker { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.status-main { font-family: var(--display); font-weight: 900; font-size: clamp(34px, 11vw, 56px); line-height: 1; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
+
+.buzzer {
+  --c: #3A3F5E;
+  --ink: #fff;
+  width: min(76vw, 44vh, 340px); max-width: 100%; aspect-ratio: 1; border-radius: 50%;
+  border: 0; position: relative;
+  background: radial-gradient(circle at 38% 30%, color-mix(in srgb, var(--c) 55%, #fff) 0%, var(--c) 42%, color-mix(in srgb, var(--c) 62%, #000) 100%);
+  box-shadow: 0 0 0 10px color-mix(in srgb, var(--c) 28%, var(--bg)), 0 0 0 12px var(--line), 0 16px 0 10px color-mix(in srgb, var(--c) 40%, #000);
+  color: var(--ink);
+  font-family: var(--display); font-weight: 900; font-size: clamp(40px, 13vw, 64px); letter-spacing: .04em;
+  transition: transform .06s ease, filter .2s ease, box-shadow .06s ease;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  margin-bottom: 16px;
+}
+.buzzer:active:not(:disabled) { transform: translateY(10px); box-shadow: 0 0 0 10px color-mix(in srgb, var(--c) 28%, var(--bg)), 0 0 0 12px var(--line), 0 6px 0 10px color-mix(in srgb, var(--c) 40%, #000); }
+.buzzer[data-state="locked"], .buzzer[data-state="out"], .buzzer[data-state="wait"], .buzzer[data-state="sent"] { filter: grayscale(.85) brightness(.55); cursor: not-allowed; }
+.buzzer[data-state="won"] { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 22px color-mix(in srgb, var(--c) 40%, var(--bg)), 0 0 0 24px var(--c), 0 16px 0 10px color-mix(in srgb, var(--c) 40%, #000); } }
+.buzzer small { display: block; font-family: var(--body); font-size: 13px; font-weight: 600; letter-spacing: .08em; opacity: .85; margin-top: 4px; }
+
+/* Host desk */
+.desk { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+.desk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.desk-title { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 800; }
+.desk-note { font-size: 12px; color: var(--muted); }
+.share { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--bg); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; }
+.share-code { font-family: var(--display); font-weight: 900; font-size: 30px; letter-spacing: .08em; color: var(--accent); }
+.share-text { flex: 1 1 140px; min-width: 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn { border-radius: 12px; padding: 14px 10px; font-weight: 800; font-size: 16px; background: var(--panel-2); border: 1px solid var(--line); min-height: 52px; }
+.btn:disabled { opacity: .38; cursor: not-allowed; }
+.btn-ok { background: var(--ok); color: #062317; border-color: transparent; }
+.btn-bad { background: var(--bad); color: #2A0606; border-color: transparent; }
+.btn-wide { grid-column: 1 / -1; }
+.btn-quiet { background: transparent; }
+.btn-small { min-height: 40px; padding: 8px 12px; font-size: 14px; }
+details { border-top: 1px solid var(--line); padding-top: 10px; }
+summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--muted); list-style: none; padding: 4px 0; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "+ "; color: var(--accent); }
+details[open] summary::before { content: "− "; }
+.edit-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.edit-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto auto auto auto; gap: 8px; align-items: center; }
+.edit-swatch { width: 8px; height: 32px; border-radius: 4px; background: var(--c); }
+.edit-name { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); font-weight: 800; font-size: 20px; }
+.edit-score { width: 56px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); text-align: center; font-family: var(--display); font-weight: 900; font-size: 22px; font-variant-numeric: tabular-nums; }
+.del { height: 40px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 12px; }
+.danger-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+.danger-row .desk-note { flex: 1 1 160px; }
+
+/* Footer */
+.foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+.foot b { color: var(--fg); font-weight: 600; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); margin-right: 6px; vertical-align: middle; }
+.dot.on { background: var(--ok); }
+.linkbtn { background: none; border: 0; color: var(--muted); text-decoration: underline; padding: 6px 0; font-size: 13px; }
+
+/* Landing */
+.join { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px; max-width: 440px; width: 100%; margin: 0 auto; padding-block: 32px; }
+.logo { font-family: var(--display); font-weight: 900; font-size: clamp(52px, 17vw, 84px); line-height: .9; text-transform: uppercase; }
+.logo span { color: var(--accent); display: block; }
+.lede { color: var(--muted); line-height: 1.55; max-width: 40ch; margin: 0; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+.tab { border: 0; border-radius: 9px; padding: 12px; font-weight: 800; background: transparent; color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--panel-2); color: var(--fg); box-shadow: inset 0 -3px 0 var(--accent); }
+.form { display: flex; flex-direction: column; gap: 16px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; color: var(--muted); }
+.field input { font: inherit; font-size: 20px; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); width: 100%; }
+#codeInput { text-transform: uppercase; letter-spacing: .08em; }
+.hint { font-size: 13px; color: var(--muted); line-height: 1.4; }
+.err { color: var(--bad); font-size: 14px; min-height: 1.2em; line-height: 1.4; }
+.btn-join { background: var(--accent); color: #2A1E00; border-color: transparent; font-size: 18px; padding: 16px; }
+
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 20; max-width: calc(100% - 32px); }
+
+@media (prefers-reduced-motion: reduce) { .buzzer[data-state="won"] { animation: none; } .buzzer { transition: none; } }
+@media (min-width: 760px) { .stage { padding-block: 32px; } }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <section class="join wrap" id="join">
+    <div class="logo">Game Night<span>Buzzer</span></div>
+    <p class="lede">Okay, here's how this works. Everybody joins with the same room code and gets their own buzzer color. When you think you know it, hit your buzzer. First one in locks everyone else out, and the host makes the call on whether you got it right. Each right answer is one point, and the scores stay up top the whole game. Good luck, y'all!</p>
+    <div class="tabs" role="tablist" aria-label="Join or host">
+      <button class="tab" id="tabJoin" role="tab" type="button" aria-selected="true">Join a game</button>
+      <button class="tab" id="tabHost" role="tab" type="button" aria-selected="false">Host a game</button>
+    </div>
+    <form id="joinForm" class="form" novalidate>
+      <div class="field">
+        <label for="nameInput">Your name</label>
+        <input id="nameInput" maxlength="16" autocomplete="nickname" placeholder="e.g. Sam" required>
+      </div>
+      <div class="field">
+        <label for="codeInput">Room code</label>
+        <input id="codeInput" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="e.g. FRDY" required>
+        <span class="hint" id="codeHint">Use the code your host gave you.</span>
+      </div>
+      <div class="err" id="joinErr" role="alert"></div>
+      <button class="btn btn-join" id="joinBtn" type="submit">Join game</button>
+    </form>
+  </section>
+
+  <div id="game" class="app" hidden>
+    <header class="board"><div class="board-inner wrap" id="board"></div></header>
+    <main class="stage wrap">
+      <div class="status" aria-live="polite">
+        <div class="status-kicker" id="kicker">Buzzers open</div>
+        <div class="status-main" id="headline">Get ready</div>
+      </div>
+      <button class="buzzer" id="buzzer" type="button" data-state="wait">BUZZ<small id="buzzerSub"></small></button>
+      <section class="desk" id="desk" hidden aria-label="Host controls">
+        <div class="desk-head"><span class="desk-title">Host desk</span><span class="desk-note" id="deskNote"></span></div>
+        <div class="share">
+          <span class="share-code" id="shareCode"></span>
+          <span class="share-text" id="shareLink"></span>
+          <button class="btn btn-small" id="copyBtn" type="button">Copy link</button>
+        </div>
+        <div class="actions">
+          <button class="btn btn-ok" id="rightBtn" type="button">Correct +1</button>
+          <button class="btn btn-bad" id="wrongBtn" type="button">Wrong</button>
+          <button class="btn btn-wide" id="resetBtn" type="button">Reset buzzers</button>
+        </div>
+        <details id="editDetails">
+          <summary>Edit scores &amp; players</summary>
+          <div class="edit-list" id="editList"></div>
+          <div class="danger-row">
+            <span class="desk-note" id="newGameNote">Zero every score to start a new game.</span>
+            <button class="btn btn-quiet btn-small" id="newGameBtn" type="button">New game</button>
+          </div>
+        </details>
+      </section>
+    </main>
+    <footer class="foot wrap">
+      <span><span class="dot" id="connDot"></span>Room <b id="roomLabel"></b> · <span id="hostState"></span></span>
+      <button class="linkbtn" id="leaveBtn" type="button">Leave room</button>
+    </footer>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(() => {
+  // Room codes map to a PeerJS id. Only one browser can hold an id at a time,
+  // so only one person can host a given room.
+  const PREFIX = "gamenightbuzzer-v1-";
+  const PALETTE = ["#E8473B","#2F8CFF","#2EC27E","#F5B700","#A65BFF","#FF7A1A","#13C4C4","#FF4FA3","#8BCB2E","#C08552","#6C7BFF","#D9D9D9","#9E2A5E","#00876C"];
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  };
+
+  let myPid = store.get("gnb.pid");
+  if (!myPid || !/^[a-z0-9]{8,32}$/.test(myPid)) {
+    myPid = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join("");
+    store.set("gnb.pid", myPid);
+  }
+
+  let mode = "join";          // landing tab: join | host
+  let role = null;            // in game: host | player
+  let peer = null, hostConn = null;
+  const conns = new Map();    // host: peerId -> { conn, pid }
+  let S = null;               // game state (host owns it, players receive it)
+  let online = [];
+  let code = "", myName = "";
+  let entered = false, connected = false, leaving = false;
+  let myBuzzSeq = -1, lastLocked = null;
+  let joinTimer = null, reconnectTimer = null;
+  let audio = null, wakeLock = null;
+
+  // ---------- helpers ----------
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 3500);
+  }
+  function h(tag, props = {}, kids = []) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "text") el.textContent = v;
+      else if (k === "style") for (const [sk, sv] of Object.entries(v)) el.style.setProperty(sk, sv);
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v);
+    }
+    for (const kid of [].concat(kids)) if (kid) el.append(kid);
+    return el;
+  }
+  function inkFor(hex) {
+    const n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.6 ? "#14121F" : "#FFFFFF";
+  }
+  const safeColor = (c) => (typeof c === "string" && /^#[0-9A-Fa-f]{6}$/.test(c)) ? c : "#5A5F80";
+  const cleanName = (s) => String(s || "").replace(/[\u0000-\u001f​-‏‪-‮]/g, "").trim().slice(0, 16);
+  const cleanCode = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+  const validPid = (p) => typeof p === "string" && /^[a-z0-9]{8,32}$/.test(p);
+  function randomCode() {
+    const A = "ABCDEFGHJKMNPQRSTUVWXYZ";
+    return Array.from(crypto.getRandomValues(new Uint8Array(4)), b => A[b % A.length]).join("");
+  }
+  function shareUrl() {
+    return location.origin + location.pathname + "?room=" + encodeURIComponent(code);
+  }
+  function beep() {
+    try {
+      if (!audio) return;
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = "square"; o.frequency.value = 660;
+      g.gain.setValueAtTime(0.0001, audio.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.2, audio.currentTime + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.35);
+      o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.36);
+    } catch {}
+  }
+  async function keepAwake() {
+    try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch {}
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && entered) keepAwake(); });
+
+  // ---------- landing ----------
+  function setMode(m) {
+    mode = m;
+    $("tabJoin").setAttribute("aria-selected", String(m === "join"));
+    $("tabHost").setAttribute("aria-selected", String(m === "host"));
+    $("joinBtn").textContent = m === "host" ? "Open room" : "Join game";
+    $("codeHint").textContent = m === "host"
+      ? "Keep this code or make up your own. You'll share it with everyone."
+      : "Use the code your host gave you.";
+    if (m === "host" && !cleanCode($("codeInput").value)) $("codeInput").value = randomCode();
+    $("joinErr").textContent = "";
+  }
+  $("tabJoin").addEventListener("click", () => setMode("join"));
+  $("tabHost").addEventListener("click", () => setMode("host"));
+
+  $("nameInput").value = store.get("gnb.name") || "";
+  const urlRoom = cleanCode(new URLSearchParams(location.search).get("room"));
+  if (urlRoom) $("codeInput").value = urlRoom;
+  setMode("join");
+
+  function landingError(msg) {
+    $("joinErr").textContent = msg;
+    $("joinBtn").disabled = false;
+    setMode(mode);
+    teardown();
+  }
+
+  $("joinForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = cleanName($("nameInput").value);
+    const c = cleanCode($("codeInput").value);
+    if (!name) { $("joinErr").textContent = "Add your name so everyone knows who buzzed."; return; }
+    if (c.length < 3) { $("joinErr").textContent = "Room codes need at least 3 letters or numbers."; return; }
+    if (typeof Peer === "undefined") { $("joinErr").textContent = "The connection library didn't load. Check your internet and reload the page."; return; }
+    $("joinErr").textContent = "";
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch {}
+    myName = name; code = c;
+    store.set("gnb.name", name);
+    $("joinBtn").disabled = true;
+    $("joinBtn").textContent = mode === "host" ? "Opening room…" : "Joining…";
+    leaving = false;
+    if (mode === "host") startHost(); else startPlayer();
+    clearTimeout(joinTimer);
+    joinTimer = setTimeout(() => {
+      if (!entered) landingError("Couldn't connect. Check your internet connection and try again.");
+    }, 15000);
+  });
+
+  function teardown() {
+    clearTimeout(joinTimer); clearTimeout(reconnectTimer);
+    for (const { conn } of conns.values()) { try { conn.close(); } catch {} }
+    conns.clear();
+    try { hostConn?.close(); } catch {}
+    try { peer?.destroy(); } catch {}
+    peer = null; hostConn = null;
+  }
+
+  // ---------- host ----------
+  function loadSaved() {
+    try { const raw = store.get("gnb.room." + code); if (!raw) return null; const s = JSON.parse(raw); return s && typeof s === "object" && s.players ? s : null; } catch { return null; }
+  }
+  function save() { store.set("gnb.room." + code, JSON.stringify(S)); }
+  function nextColor() {
+    const used = new Set(Object.values(S.players).map(p => p.color));
+    return PALETTE.find(c => !used.has(c)) || PALETTE[Object.keys(S.players).length % PALETTE.length];
+  }
+  function addOrRename(pid, name) {
+    const cur = S.players[pid];
+    if (!cur) S.players[pid] = { name, color: nextColor(), score: 0, joined: Date.now() };
+    else cur.name = name;
+  }
+  function startHost() {
+    role = "host";
+    S = loadSaved() || { seq: 1, lockedBy: null, lockedOut: [], players: {} };
+    S.lockedBy = null; S.lockedOut = S.lockedOut || []; S.seq = (S.seq || 0) + 1;
+    addOrRename(myPid, myName);
+    peer = new Peer(PREFIX + code, { debug: 0 });
+    peer.on("open", () => { connected = true; enterGame(); changed(); });
+    peer.on("connection", (conn) => {
+      conn.on("data", (d) => onHostData(conn, d));
+      conn.on("close", () => { conns.delete(conn.peer); changed(false); });
+      conn.on("error", () => { conns.delete(conn.peer); changed(false); });
+    });
+    peer.on("disconnected", () => {
+      // Lost the signaling server; existing player connections keep working.
+      if (!leaving && peer && !peer.destroyed) setTimeout(() => { try { peer.reconnect(); } catch {} }, 1500);
+    });
+    peer.on("error", (err) => {
+      if (!entered) {
+        if (err.type === "unavailable-id") landingError("Someone is already hosting room " + code + ". Pick a different code, or tap Join a game to play in theirs.");
+        else landingError("Couldn't open the room (" + err.type + "). Try again in a moment.");
+      } else if (err.type === "network" || err.type === "server-error") {
+        toast("Connection hiccup. Players who are already in can keep playing.");
+      }
+    });
+  }
+  function onHostData(conn, d) {
+    if (!d || typeof d !== "object") return;
+    if (d.t === "hello") {
+      const pid = validPid(d.pid) ? d.pid : null;
+      const name = cleanName(d.name);
+      if (!pid || !name) return;
+      conns.set(conn.peer, { conn, pid });
+      addOrRename(pid, name);
+      changed();
+    } else if (d.t === "buzz") {
+      const c = conns.get(conn.peer);
+      if (c) tryLock(c.pid, d.seq);
+    }
+  }
+  function tryLock(pid, seq) {
+    if (!S || seq !== S.seq || S.lockedBy || S.lockedOut.includes(pid) || !S.players[pid]) return;
+    S.lockedBy = pid;
+    changed();
+  }
+  function onlinePids() { return [myPid, ...Array.from(conns.values(), c => c.pid)]; }
+  function changed(persist = true) {
+    if (role !== "host" || !S) return;
+    if (persist) save();
+    online = onlinePids();
+    const msg = { t: "state", S, online };
+    for (const { conn } of conns.values()) { if (conn.open) { try { conn.send(msg); } catch {} } }
+    render();
+  }
+  function resetBuzzers(clearOut) {
+    S.seq += 1; S.lockedBy = null;
+    if (clearOut) S.lockedOut = [];
+  }
+  $("rightBtn").addEventListener("click", () => {
+    if (!S?.lockedBy) return;
+    const p = S.players[S.lockedBy]; if (p) p.score = (p.score || 0) + 1;
+    resetBuzzers(true); changed();
+  });
+  $("wrongBtn").addEventListener("click", () => {
+    if (!S?.lockedBy) return;
+    if (!S.lockedOut.includes(S.lockedBy)) S.lockedOut.push(S.lockedBy);
+    resetBuzzers(false); changed();
+  });
+  $("resetBtn").addEventListener("click", () => { if (S) { resetBuzzers(true); changed(); } });
+  let confirmNew = false;
+  $("newGameBtn").addEventListener("click", () => {
+    if (!S) return;
+    if (!confirmNew) {
+      confirmNew = true; $("newGameBtn").textContent = "Tap again to confirm";
+      $("newGameNote").textContent = "This sets every score back to 0.";
+      setTimeout(() => { confirmNew = false; $("newGameBtn").textContent = "New game"; $("newGameNote").textContent = "Zero every score to start a new game."; }, 4000);
+      return;
+    }
+    confirmNew = false; $("newGameBtn").textContent = "New game"; $("newGameNote").textContent = "Zero every score to start a new game.";
+    for (const p of Object.values(S.players)) p.score = 0;
+    resetBuzzers(true); changed(); toast("Scores reset to 0.");
+  });
+  function adjust(pid, delta) { const p = S.players[pid]; if (!p) return; p.score = (p.score || 0) + delta; changed(); }
+  function setScore(pid, v) { const p = S.players[pid]; const n = parseInt(v, 10); if (!p || !Number.isFinite(n)) { render(); return; } p.score = n; changed(); }
+  function removePlayer(pid) {
+    if (pid === myPid) return;
+    delete S.players[pid];
+    S.lockedOut = S.lockedOut.filter(x => x !== pid);
+    if (S.lockedBy === pid) resetBuzzers(false);
+    changed();
+  }
+  $("copyBtn").addEventListener("click", async () => {
+    const url = shareUrl();
+    try { await navigator.clipboard.writeText(url); toast("Link copied. Send it to the group."); }
+    catch {
+      const r = document.createRange(); r.selectNodeContents($("shareLink"));
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      toast("Link selected. Copy it from here.");
+    }
+  });
+
+  // ---------- player ----------
+  function startPlayer() {
+    role = "player";
+    S = null;
+    peer = new Peer({ debug: 0 });
+    peer.on("open", connectToHost);
+    peer.on("disconnected", () => {
+      if (!leaving && peer && !peer.destroyed) setTimeout(() => { try { peer.reconnect(); } catch {} }, 1500);
+    });
+    peer.on("error", (err) => {
+      if (err.type === "peer-unavailable") {
+        if (!entered) landingError("Nobody is hosting room " + code + " right now. Double-check the code with your host.");
+        else scheduleReconnect();
+      } else if (!entered) {
+        landingError("Couldn't connect (" + err.type + "). Try again in a moment.");
+      } else {
+        scheduleReconnect();
+      }
+    });
+  }
+  function connectToHost() {
+    if (leaving || !peer || peer.destroyed) return;
+    try { hostConn?.close(); } catch {}
+    const conn = peer.connect(PREFIX + code, { reliable: true });
+    hostConn = conn;
+    conn.on("open", () => {
+      conn.send({ t: "hello", pid: myPid, name: myName });
+      connected = true;
+      if (!entered) enterGame();
+      render();
+    });
+    conn.on("data", (d) => {
+      if (!d || d.t !== "state" || !d.S || typeof d.S !== "object") return;
+      S = d.S; online = Array.isArray(d.online) ? d.online : [];
+      render();
+    });
+    conn.on("close", () => { if (conn !== hostConn) return; connected = false; render(); scheduleReconnect(); });
+    conn.on("error", () => { if (conn !== hostConn) return; connected = false; render(); scheduleReconnect(); });
+  }
+  function scheduleReconnect() {
+    if (leaving || !entered) return;
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(() => {
+      if (connected || leaving) return;
+      if (peer && peer.disconnected && !peer.destroyed) { try { peer.reconnect(); } catch {} }
+      if (peer && peer.open) connectToHost();
+      scheduleReconnect();
+    }, 3000);
+  }
+
+  // ---------- shared ----------
+  function enterGame() {
+    clearTimeout(joinTimer);
+    entered = true;
+    $("join").hidden = true; $("game").hidden = false;
+    $("roomLabel").textContent = code;
+    $("desk").hidden = role !== "host";
+    $("leaveBtn").textContent = role === "host" ? "Close room" : "Leave room";
+    if (role === "host") {
+      $("shareCode").textContent = code;
+      $("shareLink").textContent = shareUrl();
+    }
+    history.replaceState(null, "", "?room=" + encodeURIComponent(code));
+    keepAwake();
+    render();
+  }
+
+  let confirmLeave = false;
+  $("leaveBtn").addEventListener("click", async () => {
+    if (role === "host" && !confirmLeave) {
+      confirmLeave = true; $("leaveBtn").textContent = "Tap again to close for everyone";
+      setTimeout(() => { confirmLeave = false; if (entered) $("leaveBtn").textContent = "Close room"; }, 4000);
+      return;
+    }
+    confirmLeave = false;
+    leaving = true;
+    teardown();
+    try { await wakeLock?.release(); } catch {}
+    entered = false; connected = false; S = null; role = null; myBuzzSeq = -1; lastLocked = null;
+    $("game").hidden = true; $("join").hidden = false;
+    $("joinBtn").disabled = false; setMode(mode);
+  });
+
+  function buzzState() {
+    if (!S || !connected) return "wait";
+    if (S.lockedBy === myPid) return "won";
+    if ((S.lockedOut || []).includes(myPid)) return "out";
+    if (S.lockedBy) return "locked";
+    if (myBuzzSeq === S.seq) return "sent";
+    if (!S.players || !S.players[myPid]) return "wait";
+    return "ready";
+  }
+  function buzz() {
+    if (buzzState() !== "ready") return;
+    myBuzzSeq = S.seq;
+    try { navigator.vibrate?.(60); } catch {}
+    if (role === "host") tryLock(myPid, S.seq);
+    else { try { hostConn.send({ t: "buzz", seq: S.seq }); } catch {} render(); }
+  }
+  $("buzzer").addEventListener("pointerdown", (e) => { e.preventDefault(); buzz(); });
+  $("buzzer").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); buzz(); } });
+  document.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && entered && !["INPUT", "BUTTON", "SUMMARY"].includes(document.activeElement?.tagName)) { e.preventDefault(); buzz(); }
+  });
+
+  function render() {
+    if (!entered) return;
+    const players = S ? Object.entries(S.players || {}).sort((a, b) => (a[1].joined || 0) - (b[1].joined || 0)) : [];
+    const onlineSet = new Set(online);
+
+    const board = $("board"); board.replaceChildren();
+    if (!players.length) board.append(h("div", { class: "board-empty", text: "Scores show up here once you're connected." }));
+    for (const [pid, p] of players) {
+      board.append(h("div", {
+        class: "chip" + (S.lockedBy === pid ? " is-up" : "") + (pid === myPid ? " is-me" : "") + (onlineSet.has(pid) ? "" : " is-away"),
+        style: { "--c": safeColor(p.color) },
+      }, [
+        h("span", { class: "chip-name", text: p.name || "Player" }),
+        h("span", { class: "chip-score", text: String(p.score || 0) }),
+      ]));
+    }
+
+    const me = S?.players?.[myPid];
+    const myColor = me ? safeColor(me.color) : "#3A3F5E";
+    const st = buzzState();
+    const bz = $("buzzer");
+    bz.dataset.state = st;
+    bz.style.setProperty("--c", myColor);
+    bz.style.setProperty("--ink", inkFor(myColor));
+    bz.disabled = st !== "ready";
+    bz.setAttribute("aria-label", st === "ready" ? "Buzz in" : "Buzzer locked");
+
+    const kicker = $("kicker"), head = $("headline"), sub = $("buzzerSub");
+    head.style.color = "";
+    if (!connected) {
+      kicker.textContent = "Room " + code;
+      head.textContent = "Reconnecting…";
+      sub.textContent = "";
+    } else if (!S) {
+      kicker.textContent = "Room " + code;
+      head.textContent = "Joining…";
+      sub.textContent = "";
+    } else if (S.lockedBy) {
+      const w = S.players[S.lockedBy];
+      kicker.textContent = S.lockedBy === myPid ? "You buzzed first" : "Buzzed in first";
+      head.textContent = w?.name || "Someone";
+      head.style.color = safeColor(w?.color);
+      sub.textContent = st === "won" ? "YOU'RE UP" : "LOCKED";
+    } else if (st === "sent") {
+      kicker.textContent = "Buzz sent";
+      head.textContent = "Checking…";
+      sub.textContent = "LOCKED";
+    } else if (st === "out") {
+      kicker.textContent = "You already took a shot";
+      head.textContent = "Sit tight";
+      sub.textContent = "LOCKED OUT";
+    } else if (st === "wait") {
+      kicker.textContent = "Room " + code;
+      head.textContent = "Hold on…";
+      sub.textContent = "";
+    } else {
+      kicker.textContent = (S.lockedOut || []).length ? "Others can steal" : "Buzzers open";
+      head.textContent = "Ready";
+      sub.textContent = me?.name || "";
+    }
+
+    if (S && S.lockedBy && S.lockedBy !== lastLocked) beep();
+    lastLocked = S ? S.lockedBy : null;
+
+    $("connDot").classList.toggle("on", connected);
+    const others = Math.max(0, onlineSet.size - 1);
+    $("hostState").textContent = role === "host"
+      ? "You're hosting · " + others + (others === 1 ? " player" : " players") + " connected"
+      : (connected ? "Connected to host" : "Lost the host, retrying");
+
+    if (role === "host" && S) {
+      $("rightBtn").disabled = !S.lockedBy;
+      $("wrongBtn").disabled = !S.lockedBy;
+      const w = S.lockedBy ? S.players[S.lockedBy] : null;
+      $("deskNote").textContent = w ? "Ruling on " + (w.name || "player") : (S.lockedOut.length ? S.lockedOut.length + " locked out" : "No one buzzed yet");
+      renderEditList(players, onlineSet);
+    }
+  }
+  function renderEditList(players, onlineSet) {
+    const list = $("editList");
+    if (list.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+    list.replaceChildren();
+    for (const [pid, p] of players) {
+      const input = h("input", { class: "edit-score", id: "score-" + pid, type: "number", inputmode: "numeric", "aria-label": "Score for " + (p.name || "player") });
+      input.value = String(p.score || 0);
+      input.addEventListener("change", () => setScore(pid, input.value));
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
+      let del = h("span");
+      if (pid !== myPid) {
+        let armed = false;
+        del = h("button", { class: "del", type: "button", text: "Remove" });
+        del.addEventListener("click", () => {
+          if (!armed) { armed = true; del.textContent = "Sure?"; setTimeout(() => { armed = false; del.textContent = "Remove"; }, 3000); return; }
+          removePlayer(pid);
+        });
+      }
+      const label = (p.name || "Player") + (pid === myPid ? " (you)" : onlineSet.has(pid) ? "" : " (away)");
+      list.append(h("div", { class: "edit-row" }, [
+        h("span", { class: "edit-swatch", style: { "--c": safeColor(p.color) } }),
+        h("span", { class: "edit-name", text: label }),
+        h("button", { class: "step", type: "button", "aria-label": "Minus one", text: "−", onclick: () => adjust(pid, -1) }),
+        input,
+        h("button", { class: "step", type: "button", "aria-label": "Plus one", text: "+", onclick: () => adjust(pid, 1) }),
+        del,
+      ]));
+    }
+  }
+})();
+</script>
+</body>
+</html>
