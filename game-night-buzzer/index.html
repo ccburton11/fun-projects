@@ -284,6 +284,11 @@ details[open] summary::before { content: "− "; }
               <button class="btn btn-small" id="loadIdBtn" type="button" style="flex:0 0 auto">Load</button>
             </div>
             <div class="desk-note" id="loadStatus" role="status"></div>
+            <div class="row">
+              <input class="field-inline" id="helperInput" placeholder="Helper address (optional)" aria-label="J-Archive helper address" inputmode="url" autocomplete="off" spellcheck="false">
+              <button class="btn btn-small" id="helperSave" type="button" style="flex:0 0 auto">Save</button>
+            </div>
+            <p class="desk-note" style="margin:0">J-Archive needs a go-between to load in a browser. For the most reliable loading, set up the free helper described in the project README and paste its address here. It's saved on this device.</p>
             <button class="btn btn-small btn-quiet" id="endBoardBtn" type="button" hidden>Go back to buzzer only</button>
           </div>
         </details>
@@ -572,18 +577,25 @@ details[open] summary::before { content: "− "; }
   $("resetBtn").addEventListener("click", () => { if (S) { resetBuzzers(true); changed(); } });
 
   // ----- board: loading -----
-  const PROXIES = [
-    (u) => u,
-    (u) => "https://corsproxy.io/?url=" + encodeURIComponent(u),
-    (u) => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u),
-  ];
-  async function fetchPage(url) {
+  function helperUrl() {
+    const v = (store.get("gnb.helper") || "").trim();
+    return /^https:\/\/[^\s]+$/.test(v) ? v.replace(/\/+$/, "") : "";
+  }
+  async function fetchPage(gameId) {
+    const url = "https://j-archive.com/showgame.php?game_id=" + gameId;
+    const routes = [];
+    const helper = helperUrl();
+    if (helper) routes.push(() => helper + "/?game_id=" + gameId);
+    routes.push(
+      () => "https://api.codetabs.com/v1/proxy/?quest=" + encodeURIComponent(url),
+      () => "https://api.allorigins.win/raw?url=" + encodeURIComponent(url),
+    );
     let last = null;
-    for (const wrap of PROXIES) {
+    for (const wrap of routes) {
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 12000);
       try {
-        const r = await fetch(wrap(url), { signal: ctl.signal });
+        const r = await fetch(wrap(), { signal: ctl.signal });
         if (!r.ok) throw new Error("HTTP " + r.status);
         const txt = await r.text();
         if (/clue|game_title|category_name|No game/i.test(txt)) return txt;
@@ -656,11 +668,10 @@ details[open] summary::before { content: "− "; }
     return { title, rounds: { J, DJ }, FJ };
   }
   async function loadFromArchive(gameId) {
-    const url = "https://j-archive.com/showgame.php?game_id=" + gameId;
-    const html = await fetchPage(url);
+    const html = await fetchPage(gameId);
     const game = parseGame(html);
     if (!game) throw new Error("not-a-game");
-    game.source = url;
+    game.source = "https://j-archive.com/showgame.php?game_id=" + gameId;
     return game;
   }
   async function loadAndStart(kind, val) {
@@ -686,11 +697,20 @@ details[open] summary::before { content: "− "; }
     } catch (e) {
       st.textContent = e && e.message === "not-a-game"
         ? "That page didn't have a full board. Try a different game."
-        : "Couldn't reach J-Archive from this device. Check your connection, or play the sample game.";
+        : helperUrl()
+          ? "Couldn't reach J-Archive through your helper. Check the helper address below, or play the sample game."
+          : "Couldn't reach J-Archive. The free connection services are busy or down. Set up your own helper (steps in the project README), or play the sample game.";
     } finally {
       btns.forEach(b => (b.disabled = false));
     }
   }
+  $("helperInput").value = store.get("gnb.helper") || "";
+  $("helperSave").addEventListener("click", () => {
+    const v = $("helperInput").value.trim();
+    if (v && !/^https:\/\/[^\s]+$/.test(v)) { $("loadStatus").textContent = "The helper address should start with https://"; return; }
+    store.set("gnb.helper", v);
+    $("loadStatus").textContent = v ? "Helper saved." : "Helper cleared.";
+  });
   $("loadRandomBtn").addEventListener("click", () => loadAndStart("random"));
   $("loadSampleBtn").addEventListener("click", () => loadAndStart("sample"));
   $("loadIdBtn").addEventListener("click", () => {
