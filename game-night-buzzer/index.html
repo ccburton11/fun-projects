@@ -326,6 +326,7 @@ details[open] > summary::before { content: "− "; }
                 <p class="desk-note" style="margin:0">J! Archive games load through a small built-in helper. You only need this box if you set up your own (steps in the project README).</p>
               </div>
             </details>
+            <button class="btn btn-small btn-quiet" id="skipRoundBtn" type="button" hidden>Skip to the next round</button>
             <button class="btn btn-small btn-quiet" id="endBoardBtn" type="button" hidden>Go back to buzzer only</button>
           </div>
         </details>
@@ -834,6 +835,18 @@ details[open] > summary::before { content: "− "; }
     if (S.board.cur && S.board.cur.phase !== "revealed") { toast("Finish the current clue first."); return; }
     nextRound();
   });
+  let confirmSkip = false;
+  $("skipRoundBtn").addEventListener("click", () => {
+    if (!isBoard() || S.board.cur) return;
+    if (!confirmSkip) {
+      confirmSkip = true; $("skipRoundBtn").textContent = "Tap again to skip the clues that are left";
+      setTimeout(() => { confirmSkip = false; render(); }, 4000);
+      return;
+    }
+    confirmSkip = false;
+    $("loadDetails").open = false;
+    nextRound();
+  });
   function pickClue(c, r) {
     const b = S.board;
     if (!b || b.cur || b.round === "FJ" || b.round === "done") return;
@@ -896,7 +909,7 @@ details[open] > summary::before { content: "− "; }
     resetBuzzers(true);
     const left = b.used.some(row => row.some(u => !u));
     changed();
-    if (!left) toast("That's the whole board. Tap Next round when you're ready.");
+    if (!left) toast("That's the whole board. Tap the gold button when you're ready for the next round.");
   }
   function maxWager() {
     const b = S.board, pid = $("ddPlayer").value;
@@ -1256,8 +1269,9 @@ details[open] > summary::before { content: "− "; }
       const ctl = S.board.control ? S.players[S.board.control] : null;
       if (!cur) {
         kicker.textContent = ROUND_NAMES[S.board.round] || "";
-        head.textContent = ctl ? (S.board.control === myPid ? "You pick next" : ctl.name + " picks") : "Pick a clue";
-        if (ctl) head.style.color = safeColor(ctl.color);
+        const cleared = S.board.used.every(row => row.every(u => u));
+        head.textContent = cleared ? "That's the board" : ctl ? (S.board.control === myPid ? "You pick next" : ctl.name + " picks") : "Pick a clue";
+        if (ctl && !cleared) head.style.color = safeColor(ctl.color);
         sub.textContent = "WAIT";
       } else if (cur.dd) {
         const p = cur.player ? S.players[cur.player] : null;
@@ -1359,7 +1373,15 @@ details[open] > summary::before { content: "− "; }
     grid.replaceWith(Object.assign(gridEl(b, true), { id: "hostGrid" }));
     $("hostGrid").hidden = b.round === "FJ" || b.round === "done" || !!b.cur;
     $("nextRoundBtn").textContent = b.round === "J" && G.rounds.DJ ? "Go to round 2" : (b.round === "J" || b.round === "DJ") && G.FJ ? "Go to final round" : "End game";
-    $("nextRoundBtn").hidden = b.round === "FJ" || b.round === "done";
+    // The next-round button only shows once every clue on the board is played.
+    const inRound = b.round === "J" || b.round === "DJ";
+    const boardDone = inRound && !b.cur && b.used.every(row => row.every(u => u));
+    $("nextRoundBtn").hidden = !boardDone;
+    $("nextRoundBtn").parentElement.hidden = !boardDone;
+    $("nextRoundBtn").className = "btn btn-gold btn-wide";
+    // Running short on time? An early skip lives under "Load a different game".
+    $("skipRoundBtn").hidden = !inRound || boardDone || !!b.cur;
+    if (!confirmSkip) $("skipRoundBtn").textContent = $("nextRoundBtn").textContent.replace(/^Go to/, "Skip to").replace(/^End game$/, "End the game early");
 
     const panel = $("hostCluePanel");
     panel.hidden = !b.cur;
@@ -1420,7 +1442,7 @@ details[open] > summary::before { content: "− "; }
       if (cur.phase === "revealed") add("Back to the board", "btn-gold", backToBoard, true);
       $("deskNote").textContent = note ? note : who ? "Ruling on " + who.name : cur.phase === "reading" ? (S.lockedOut.length ? "Wrong answer. Reopen buzzers or move on" : "Read it out, then open buzzers") : "";
     } else {
-      $("deskNote").textContent = b.round === "FJ" ? "" : b.round === "done" ? "Game over" : "Tap a clue";
+      $("deskNote").textContent = b.round === "FJ" ? "" : b.round === "done" ? "Game over" : boardDone ? "Every clue is played" : "Tap a clue";
     }
 
     renderFinalDesk();
