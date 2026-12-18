@@ -193,11 +193,11 @@ details[open] > summary::before { content: "− "; }
 <div class="app" id="app">
   <section class="join wrap" id="join">
     <div class="logo">Game Night<span>Buzzer</span></div>
-    <p class="lede">Okay, here's how this works. Everybody joins with the same room code and gets their own buzzer color. When you think you know it, hit your buzzer. First one in locks everyone else out, and the host makes the call on whether you got it right. Each right answer is one point, and the scores stay up top the whole game. Good luck, y'all!</p>
+    <p class="lede">You can join a game using a code from your host. If you want to share your screen so everyone can play a live game of Jeopardy or see who has buzzed in, any player can also join the room on a “Shared screen”. This works well for game nights where participants use their phone and one person shares on the central TV, or even a virtual friend gathering over zoom!</p>
     <div class="tabs" role="tablist" aria-label="How you're joining">
       <button class="tab" id="tabJoin" role="tab" type="button" aria-selected="true">Join a game</button>
       <button class="tab" id="tabHost" role="tab" type="button" aria-selected="false">Host a game</button>
-      <button class="tab" id="tabTv" role="tab" type="button" aria-selected="false">TV screen</button>
+      <button class="tab" id="tabTv" role="tab" type="button" aria-selected="false">Shared screen</button>
     </div>
     <form id="joinForm" class="form" novalidate>
       <div class="field" id="nameField">
@@ -279,7 +279,7 @@ details[open] > summary::before { content: "− "; }
         <details id="loadDetails">
           <summary id="loadSummary">Play from J! Archive</summary>
           <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
-            <p class="desk-note" style="margin:0">Load a full board from J! Archive, the fan-made archive of TV quiz show games. Put this page on a TV or laptop with the <b>TV screen</b> option so everyone can see the board, and you run the game from your phone.</p>
+            <p class="desk-note" style="margin:0">Load a full board from J! Archive, the fan-made archive of TV quiz show games. Put this page on a TV or laptop with the <b>Shared screen</b> option so everyone can see the board, and you run the game from your phone.</p>
             <div class="row">
               <button class="btn btn-gold btn-small" id="loadRandomBtn" type="button">Random game</button>
               <button class="btn btn-small" id="loadSampleBtn" type="button">Sample game (offline)</button>
@@ -425,7 +425,7 @@ details[open] > summary::before { content: "− "; }
     $("joinBtn").textContent = m === "host" ? "Open room" : m === "tv" ? "Show the board here" : "Join game";
     $("codeHint").textContent = m === "host"
       ? "Keep this code or make up your own. You'll share it with everyone."
-      : m === "tv" ? "Open this on the TV or laptop everyone can see. It shows the board and scores, with no buzzer."
+      : m === "tv" ? "Open this on the TV, laptop or screen share everyone can see. It shows the board and scores, with no buzzer."
       : "Use the code your host gave you.";
     if (m === "host" && !cleanCode($("codeInput").value)) $("codeInput").value = randomCode();
     $("joinErr").textContent = "";
@@ -448,7 +448,7 @@ details[open] > summary::before { content: "− "; }
 
   $("joinForm").addEventListener("submit", (e) => {
     e.preventDefault();
-    const name = mode === "tv" ? "TV" : cleanName($("nameInput").value);
+    const name = mode === "tv" ? "Shared screen" : cleanName($("nameInput").value);
     const c = cleanCode($("codeInput").value);
     if (!name) { $("joinErr").textContent = "Add your name so everyone knows who buzzed."; return; }
     if (c.length < 3) { $("joinErr").textContent = "Room codes need at least 3 letters or numbers."; return; }
@@ -1091,7 +1091,7 @@ details[open] > summary::before { content: "− "; }
     if (S && S.lockedBy && S.lockedBy !== lastLocked) beep();
     lastLocked = S ? S.lockedBy : null;
 
-    if (role === "tv") { renderTv(); $("hostState").textContent = connected ? "TV screen" : "Lost the host, retrying"; return; }
+    if (role === "tv") { renderTv(); $("hostState").textContent = connected ? "Shared screen" : "Lost the host, retrying"; return; }
     renderStage();
     const others = Math.max(0, onlineSet.size - 1);
     $("hostState").textContent = role === "host"

@@ -17,7 +17,7 @@ A free buzzer and trivia board for game night, built to run in a phone browser.
 ## Getting set up
 
 1. The host opens the site, picks **Host a game**, and taps **Open room**.
-2. On the TV or laptop, open the same site, pick **TV screen**, and enter the room code.
+2. On the TV or laptop, open the same site, pick **Shared screen**, and enter the room code.
 3. Players open the link from the host's **Copy link** button, enter a name, and tap **Join game**.
 4. For a board game, the host opens **Play from J! Archive** on the host desk.
 
