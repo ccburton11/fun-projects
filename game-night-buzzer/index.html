@@ -285,10 +285,10 @@ details[open] summary::before { content: "− "; }
             </div>
             <div class="desk-note" id="loadStatus" role="status"></div>
             <div class="row">
-              <input class="field-inline" id="helperInput" placeholder="Helper address (optional)" aria-label="J-Archive helper address" inputmode="url" autocomplete="off" spellcheck="false">
+              <input class="field-inline" id="helperInput" placeholder="Helper address (leave blank for the built-in one)" aria-label="J-Archive helper address" inputmode="url" autocomplete="off" spellcheck="false">
               <button class="btn btn-small" id="helperSave" type="button" style="flex:0 0 auto">Save</button>
             </div>
-            <p class="desk-note" style="margin:0">J-Archive needs a go-between to load in a browser. For the most reliable loading, set up the free helper described in the project README and paste its address here. It's saved on this device.</p>
+            <p class="desk-note" style="margin:0">J-Archive games load through a small built-in helper. You only need this box if you set up your own (steps in the project README).</p>
             <button class="btn btn-small btn-quiet" id="endBoardBtn" type="button" hidden>Go back to buzzer only</button>
           </div>
         </details>
@@ -577,9 +577,10 @@ details[open] summary::before { content: "− "; }
   $("resetBtn").addEventListener("click", () => { if (S) { resetBuzzers(true); changed(); } });
 
   // ----- board: loading -----
+  const DEFAULT_HELPER = "https://jarchive-helper.ccburton11.workers.dev";
   function helperUrl() {
     const v = (store.get("gnb.helper") || "").trim();
-    return /^https:\/\/[^\s]+$/.test(v) ? v.replace(/\/+$/, "") : "";
+    return /^https:\/\/[^\s]+$/.test(v) ? v.replace(/\/+$/, "") : DEFAULT_HELPER;
   }
   async function fetchPage(gameId) {
     const url = "https://j-archive.com/showgame.php?game_id=" + gameId;
@@ -697,9 +698,7 @@ details[open] summary::before { content: "− "; }
     } catch (e) {
       st.textContent = e && e.message === "not-a-game"
         ? "That page didn't have a full board. Try a different game."
-        : helperUrl()
-          ? "Couldn't reach J-Archive through your helper. Check the helper address below, or play the sample game."
-          : "Couldn't reach J-Archive. The free connection services are busy or down. Set up your own helper (steps in the project README), or play the sample game.";
+        : "Couldn't reach J-Archive right now. Try again in a minute, or play the sample game.";
     } finally {
       btns.forEach(b => (b.disabled = false));
     }
@@ -709,7 +708,7 @@ details[open] summary::before { content: "− "; }
     const v = $("helperInput").value.trim();
     if (v && !/^https:\/\/[^\s]+$/.test(v)) { $("loadStatus").textContent = "The helper address should start with https://"; return; }
     store.set("gnb.helper", v);
-    $("loadStatus").textContent = v ? "Helper saved." : "Helper cleared.";
+    $("loadStatus").textContent = v ? "Helper saved." : "Using the built-in helper.";
   });
   $("loadRandomBtn").addEventListener("click", () => loadAndStart("random"));
   $("loadSampleBtn").addEventListener("click", () => loadAndStart("sample"));
