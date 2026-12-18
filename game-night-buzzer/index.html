@@ -116,7 +116,10 @@ details { border-top: 1px solid var(--line); padding-top: 10px; }
 summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--muted); list-style: none; padding: 4px 0; }
 summary::-webkit-details-marker { display: none; }
 summary::before { content: "+ "; color: var(--accent); }
-details[open] summary::before { content: "− "; }
+details[open] > summary::before { content: "− "; }
+.desk-note a { color: var(--accent); font-weight: 600; }
+.sub-details { border-top: 0; padding-top: 0; }
+.sub-details summary { font-size: 13px; }
 .edit-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .edit-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto auto auto auto; gap: 8px; align-items: center; }
 .edit-swatch { width: 8px; height: 32px; border-radius: 4px; background: var(--c); }
@@ -274,23 +277,29 @@ details[open] summary::before { content: "− "; }
         </div>
 
         <details id="loadDetails">
-          <summary id="loadSummary">Play a trivia board</summary>
+          <summary id="loadSummary">Play from J! Archive</summary>
           <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
-            <p class="desk-note" style="margin:0">Load a full board from J-Archive, the fan-made archive of TV quiz show games. Put this page on a TV or laptop with the <b>TV screen</b> option so everyone can see the board, and you run the game from your phone.</p>
+            <p class="desk-note" style="margin:0">Load a full board from J! Archive, the fan-made archive of TV quiz show games. Put this page on a TV or laptop with the <b>TV screen</b> option so everyone can see the board, and you run the game from your phone.</p>
             <div class="row">
               <button class="btn btn-gold btn-small" id="loadRandomBtn" type="button">Random game</button>
               <button class="btn btn-small" id="loadSampleBtn" type="button">Sample game (offline)</button>
             </div>
+            <p class="desk-note" style="margin:0">Want a specific game? <a href="https://j-archive.com/index.php" target="_blank" rel="noopener">Browse J! Archive</a>, open a game, and paste its link here.</p>
             <div class="row">
-              <input class="field-inline" id="gameIdInput" placeholder="J-Archive link or game id" aria-label="J-Archive game link or id">
+              <input class="field-inline" id="gameIdInput" placeholder="J! Archive link or game id" aria-label="J-Archive game link or id">
               <button class="btn btn-small" id="loadIdBtn" type="button" style="flex:0 0 auto">Load</button>
             </div>
             <div class="desk-note" id="loadStatus" role="status"></div>
-            <div class="row">
-              <input class="field-inline" id="helperInput" placeholder="Helper address (leave blank for the built-in one)" aria-label="J-Archive helper address" inputmode="url" autocomplete="off" spellcheck="false">
-              <button class="btn btn-small" id="helperSave" type="button" style="flex:0 0 auto">Save</button>
-            </div>
-            <p class="desk-note" style="margin:0">J-Archive games load through a small built-in helper. You only need this box if you set up your own (steps in the project README).</p>
+            <details class="sub-details">
+              <summary>Helper settings</summary>
+              <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
+                <div class="row">
+                  <input class="field-inline" id="helperInput" placeholder="Helper address (leave blank for the built-in one)" aria-label="J-Archive helper address" inputmode="url" autocomplete="off" spellcheck="false">
+                  <button class="btn btn-small" id="helperSave" type="button" style="flex:0 0 auto">Save</button>
+                </div>
+                <p class="desk-note" style="margin:0">J! Archive games load through a small built-in helper. You only need this box if you set up your own (steps in the project README).</p>
+              </div>
+            </details>
             <button class="btn btn-small btn-quiet" id="endBoardBtn" type="button" hidden>Go back to buzzer only</button>
           </div>
         </details>
@@ -1215,7 +1224,7 @@ details[open] summary::before { content: "− "; }
     $("buzzerDesk").hidden = board;
     $("boardDesk").hidden = !board;
     $("endBoardBtn").hidden = !board;
-    $("loadSummary").textContent = board ? "Load a different board" : "Play a trivia board";
+    $("loadSummary").textContent = board ? "Load a different game" : "Play from J! Archive";
     if (!board) {
       $("rightBtn").disabled = !S.lockedBy;
       $("wrongBtn").disabled = !S.lockedBy;

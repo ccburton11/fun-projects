@@ -19,7 +19,7 @@ A free buzzer and trivia board for game night, built to run in a phone browser.
 1. The host opens the site, picks **Host a game**, and taps **Open room**.
 2. On the TV or laptop, open the same site, pick **TV screen**, and enter the room code.
 3. Players open the link from the host's **Copy link** button, enter a name, and tap **Join game**.
-4. For a board game, the host opens **Play a trivia board** on the host desk.
+4. For a board game, the host opens **Play from J! Archive** on the host desk.
 
 ## How it works
 
@@ -35,7 +35,7 @@ The helper is a tiny Cloudflare Worker ([`helper/worker.js`](helper/worker.js)) 
 2. Go to **My Profile → API Tokens → Create Token**, use the **Edit Cloudflare Workers** template, and create the token.
 3. In this GitHub repo, go to **Settings → Secrets and variables → Actions → New repository secret**. Name it `CLOUDFLARE_API_TOKEN` and paste the token.
 4. Go to **Actions → Deploy J-Archive helper → Run workflow**. When it finishes, the log shows the helper's address, like `https://jarchive-helper.your-name.workers.dev`.
-5. In the buzzer, open **Play a trivia board** on the host desk, paste that address in **Helper address**, and tap **Save**.
+5. In the buzzer, open **Play from J! Archive** on the host desk, paste that address in **Helper address**, and tap **Save**.
 
 If the deploy says it can't tell which account to use, also add a secret named `CLOUDFLARE_ACCOUNT_ID` with the Account ID from the Cloudflare dashboard's Workers & Pages page.
 
