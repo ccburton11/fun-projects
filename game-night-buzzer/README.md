@@ -31,6 +31,10 @@ On a trivia board, the host usually runs the game and doesn't buzz. To play alon
 - If the host buzzes in, they say their answer out loud, tap **Check my answer**, and then tap Correct or Wrong.
 - The host can still tap Correct or Wrong at any time to make the call themselves.
 
+## Open buzzers automatically
+
+To keep the host from timing the buzzers, check **Open buzzers automatically after 7.56 seconds**, which is about how long the average clue takes to read. A yellow bar counts down on every screen, buzzes before it runs out don't count, and after a wrong answer the buzzers reopen right away for the others.
+
 ## How it works
 
 It's a single static page (`index.html`) on GitHub Pages. Devices connect straight to the host's browser over WebRTC using [PeerJS](https://peerjs.com/) and its free public connection server. The host's browser holds the game (including the answers, which never get sent to phones or the TV) and saves it in local storage, so a host reload keeps the scores.

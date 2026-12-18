@@ -83,6 +83,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .buzzer.compact { width: min(48vw, 28vh, 200px); font-size: clamp(30px, 8vw, 42px); }
 .check-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 440px; margin-bottom: 16px; }
 .check-row .btn { min-height: 64px; font-size: 20px; }
+.auto-bar { width: 100%; max-width: 440px; height: 10px; border-radius: 99px; background: var(--line); overflow: hidden; margin-bottom: 16px; }
+.auto-bar i { display: block; height: 100%; background: var(--accent); transform-origin: left; animation-name: drain; animation-timing-function: linear; animation-fill-mode: both; }
+@keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.tv-clue .auto-bar { max-width: 60vw; height: 1.6vh; margin: 0; }
 .toggles { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 .toggle { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--muted); line-height: 1.35; cursor: pointer; }
 .toggle b { color: var(--fg); font-size: 15px; }
@@ -249,6 +253,7 @@ details[open] > summary::before { content: "− "; }
         <div class="clue-text" id="clueText"></div>
         <div class="clue-answer" id="clueAnswer" hidden></div>
       </div>
+      <div class="auto-bar" id="autoBar" hidden><i></i></div>
       <div class="check-row" id="checkRow" hidden>
         <button class="btn btn-ok" id="iGotIt" type="button">I got it</button>
         <button class="btn btn-bad" id="iMissed" type="button">I missed it</button>
@@ -291,6 +296,7 @@ details[open] > summary::before { content: "− "; }
               <input class="field-inline" id="ddWager" type="number" inputmode="numeric" min="0" placeholder="Wager" aria-label="Wager">
               <button class="btn btn-gold btn-small" id="ddGo" type="button">Show clue</button>
             </div>
+            <div class="auto-bar" id="hcAutoBar" hidden><i></i></div>
             <div class="actions" id="clueActions"></div>
           </div>
           <div id="hostFinalPanel" hidden style="display:flex;flex-direction:column;gap:10px;margin-top:12px"></div>
@@ -299,6 +305,7 @@ details[open] > summary::before { content: "− "; }
           </div>
           <div class="toggles">
             <label class="toggle"><input type="checkbox" id="hostPlaysToggle"> <span><b>I'm playing too</b></span></label>
+            <label class="toggle"><input type="checkbox" id="autoOpenToggle"> <span>Open buzzers automatically after 7.56 seconds</span></label>
             <label class="toggle"><input type="checkbox" id="deductToggle" checked> <span>Take points for wrong answers</span></label>
           </div>
         </div>
@@ -394,6 +401,18 @@ details[open] > summary::before { content: "− "; }
   let joinTimer = null, reconnectTimer = null;
   let audio = null, wakeLock = null;
   let showHostAnswer = false;
+  const AUTO_OPEN_MS = 7560;
+  const autoSeen = {}; // clue key -> when this screen first saw its countdown
+  function autoElapsed(cur) {
+    const key = S.board.round + ":" + cur.r + ":" + cur.c;
+    if (!(key in autoSeen)) autoSeen[key] = performance.now();
+    return Math.min(AUTO_OPEN_MS, performance.now() - autoSeen[key]);
+  }
+  function setAutoBar(el, cur) {
+    const show = !!(cur && cur.auto && cur.phase === "reading");
+    el.hidden = !show;
+    if (show) Object.assign(el.firstElementChild.style, { animationDuration: AUTO_OPEN_MS + "ms", animationDelay: -autoElapsed(cur) + "ms" });
+  }
   let myCheck = null; // answer the host sent this player to check themselves
   let myFinal = { wagerSent: false, responseSent: false, fjKey: "" };
 
@@ -536,6 +555,7 @@ details[open] > summary::before { content: "− "; }
     S.lockedBy = null; S.lockedOut = S.lockedOut || []; S.seq = (S.seq || 0) + 1;
     if (S.mode === "board" && (!G || !S.board)) { S.mode = "buzzer"; S.board = null; }
     if (isBoard() && S.board.cur && S.board.cur.phase === "locked") S.board.cur.phase = "open";
+    if (isBoard() && S.board.cur && S.board.cur.auto) setTimeout(scheduleAutoOpen, 0);
     addOrRename(myPid, myName);
     peer = new Peer(PREFIX + code, { debug: 0 });
     peer.on("open", () => { connected = true; enterGame(); changed(); });
@@ -855,9 +875,10 @@ details[open] > summary::before { content: "− "; }
     const cell = G.rounds[b.round].rows[r][c];
     if (!cell) return;
     showHostAnswer = false;
-    b.cur = { c, r, cat: b.cats[c], value: cell.v, dd: cell.dd, phase: cell.dd ? "wager" : "reading", text: cell.dd ? "" : cell.q, answer: null, player: null, wager: null, check: null };
+    b.cur = { c, r, cat: b.cats[c], value: cell.v, dd: cell.dd, phase: cell.dd ? "wager" : "reading", text: cell.dd ? "" : cell.q, answer: null, player: null, wager: null, check: null, auto: !!S.autoOpen && !cell.dd };
     resetBuzzers(true);
     changed();
+    scheduleAutoOpen();
   }
   function curCell() { const b = S.board; return G.rounds[b.round].rows[b.cur.r][b.cur.c]; }
   function finishClue() {
@@ -871,10 +892,32 @@ details[open] > summary::before { content: "− "; }
     S.seq += 1;
   }
   function deduct() { return $("deductToggle").checked; }
+  // Automatic buzzer unlock: 7.56 seconds is about how long the average clue takes to read.
+  let autoTimer = null;
+  function scheduleAutoOpen() {
+    clearTimeout(autoTimer); autoTimer = null;
+    const cur = isBoard() ? S.board.cur : null;
+    if (!S.autoOpen || !cur || cur.dd || cur.phase !== "reading") return;
+    const key = clueKey();
+    autoTimer = setTimeout(() => {
+      autoTimer = null;
+      const c = isBoard() ? S.board.cur : null;
+      if (S.autoOpen && c && c.phase === "reading" && clueKey() === key) openBuzzers();
+    }, AUTO_OPEN_MS);
+  }
+  $("autoOpenToggle").addEventListener("change", (e) => {
+    if (!S) return;
+    S.autoOpen = e.target.checked;
+    if (isBoard() && S.board.cur) S.board.cur.auto = S.autoOpen && S.board.cur.phase === "reading" && !S.board.cur.dd;
+    scheduleAutoOpen();
+    changed();
+  });
   function openBuzzers() {
     const cur = S.board.cur;
     if (!cur || cur.dd) return;
     cur.phase = "open";
+    cur.auto = false;
+    clearTimeout(autoTimer); autoTimer = null;
     resetBuzzers(false);
     changed();
   }
@@ -898,7 +941,7 @@ details[open] > summary::before { content: "− "; }
     if (!S.lockedOut.includes(pid)) S.lockedOut.push(pid);
     cur.check = null;
     // When the host is playing too, buzzers reopen right away so the others can steal.
-    cur.phase = S.hostPlays ? "open" : "reading";
+    cur.phase = S.hostPlays || S.autoOpen ? "open" : "reading";
     if (pid === S.hostPid) showHostAnswer = false;
     resetBuzzers(false);
     changed();
@@ -1234,6 +1277,7 @@ details[open] > summary::before { content: "− "; }
     }
 
     renderFinalForm(fj);
+    setAutoBar($("autoBar"), board && !hostInBoard ? cur : null);
 
     const kicker = $("kicker"), head = $("headline"), sub = $("buzzerSub");
     head.style.color = "";
@@ -1281,7 +1325,7 @@ details[open] > summary::before { content: "− "; }
       } else if (cur.phase === "reading") {
         if (st === "out") { kicker.textContent = "You already took a shot"; head.textContent = "Sit tight"; sub.textContent = "LOCKED OUT"; }
         else if (S.lockedOut.length) { kicker.textContent = "Wrong answer"; head.textContent = "Get ready to steal"; sub.textContent = "NOT YET"; }
-        else { kicker.textContent = "Listen to the clue"; head.textContent = "Wait for it…"; sub.textContent = "NOT YET"; }
+        else { kicker.textContent = cur.auto ? "Buzzers open when the bar runs out" : "Listen to the clue"; head.textContent = "Wait for it…"; sub.textContent = "NOT YET"; }
       } else if (cur.phase === "revealed") {
         kicker.textContent = "Answer"; head.textContent = "Back to the board"; sub.textContent = "WAIT";
       } else if (st === "out") {
@@ -1366,6 +1410,7 @@ details[open] > summary::before { content: "− "; }
   function renderBoardDesk() {
     const b = S.board;
     $("hostPlaysToggle").checked = !!S.hostPlays;
+    $("autoOpenToggle").checked = !!S.autoOpen;
     const grid = $("hostGrid");
     grid.replaceWith(Object.assign(gridEl(b, true), { id: "hostGrid" }));
     $("hostGrid").hidden = b.round === "FJ" || b.round === "done" || !!b.cur;
@@ -1393,6 +1438,7 @@ details[open] > summary::before { content: "− "; }
       $("hcShowAnswer").hidden = cur.phase === "revealed" || !!S.hostPlays;
       $("hcShowAnswer").textContent = showHostAnswer ? "Hide the answer" : "Show me the answer";
 
+      setAutoBar($("hcAutoBar"), cur);
       const ddRow = $("ddRow");
       ddRow.hidden = !(cur.dd && cur.phase === "wager");
       if (!ddRow.hidden) {
@@ -1408,7 +1454,7 @@ details[open] > summary::before { content: "− "; }
       const add = (label, cls, fn, wide) => acts.append(h("button", { class: "btn " + cls + (wide ? " btn-wide" : ""), type: "button", text: label, onclick: fn }));
       const who = cur.dd ? (cur.player && S.players[cur.player]) : (S.lockedBy && S.players[S.lockedBy]);
       if (cur.phase === "reading") {
-        add(S.lockedOut.length ? "Open buzzers for everyone else" : "Open buzzers", "btn-gold", openBuzzers, true);
+        if (!cur.auto) add(S.lockedOut.length ? "Open buzzers for everyone else" : "Open buzzers", "btn-gold", openBuzzers, true);
         if (S.lockedOut.length) add("Nobody got it · show answer", "", revealNoOne, true);
       }
       if (cur.phase === "open") { add("Nobody got it · show answer", "", revealNoOne, true); }
@@ -1590,6 +1636,7 @@ details[open] > summary::before { content: "− "; }
       if (S.lockedOut.length) kids.push(h("div", { class: "meta", text: "Your chance to steal" }));
     }
     else if (cur.phase === "reading" && S.lockedOut.length) kids.push(h("div", { class: "meta", text: "Wrong answer · others can steal" }));
+    else if (cur.phase === "reading" && cur.auto) { const bar = h("div", { class: "auto-bar" }, [h("i")]); setAutoBar(bar, cur); kids.push(bar); }
     main.append(h("div", { class: "tv-clue" }, kids));
   }
 
