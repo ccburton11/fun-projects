@@ -957,6 +957,12 @@ details[open] > summary::before { content: "− "; }
     if (cur.dd) { finishClue(); changed(); return; }
     if (!S.lockedOut.includes(pid)) S.lockedOut.push(pid);
     cur.check = null;
+    // Everyone in the room has already missed this one: nobody is left to steal, so show the answer.
+    const online = onlinePids();
+    if (!contestants().some(p => online.includes(p) && !S.lockedOut.includes(p))) {
+      if (pid === S.hostPid) showHostAnswer = false;
+      finishClue(); changed(); return;
+    }
     // When the host is playing too, buzzers reopen right away so the others can steal.
     cur.phase = S.hostPlays || S.autoOpen ? "open" : "reading";
     if (pid === S.hostPid) showHostAnswer = false;
