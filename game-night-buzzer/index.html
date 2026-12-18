@@ -812,9 +812,7 @@ details[open] summary::before { content: "− "; }
     if (deduct() || cur.dd) S.players[pid].score = (S.players[pid].score || 0) - (cur.dd ? cur.wager : cur.value);
     if (cur.dd) { finishClue(); changed(); return; }
     if (!S.lockedOut.includes(pid)) S.lockedOut.push(pid);
-    const left = contestants().filter(p => !S.lockedOut.includes(p) && online.includes(p));
-    if (!left.length) { finishClue(); changed(); return; }
-    cur.phase = "open";
+    cur.phase = "reading";
     resetBuzzers(false);
     changed();
   }
@@ -1163,7 +1161,9 @@ details[open] summary::before { content: "− "; }
         head.textContent = cur.phase === "wager" ? "Wager time" : (p ? p.name + " answers" : "Answering");
         sub.textContent = "NO BUZZING";
       } else if (cur.phase === "reading") {
-        kicker.textContent = "Listen to the clue"; head.textContent = "Wait for it…"; sub.textContent = "NOT YET";
+        if (st === "out") { kicker.textContent = "You already took a shot"; head.textContent = "Sit tight"; sub.textContent = "LOCKED OUT"; }
+        else if (S.lockedOut.length) { kicker.textContent = "Wrong answer"; head.textContent = "Get ready to steal"; sub.textContent = "NOT YET"; }
+        else { kicker.textContent = "Listen to the clue"; head.textContent = "Wait for it…"; sub.textContent = "NOT YET"; }
       } else if (cur.phase === "revealed") {
         kicker.textContent = "Answer"; head.textContent = "Back to the board"; sub.textContent = "WAIT";
       } else if (st === "out") {
@@ -1282,7 +1282,10 @@ details[open] summary::before { content: "− "; }
       const acts = $("clueActions"); acts.replaceChildren();
       const add = (label, cls, fn, wide) => acts.append(h("button", { class: "btn " + cls + (wide ? " btn-wide" : ""), type: "button", text: label, onclick: fn }));
       const who = cur.dd ? (cur.player && S.players[cur.player]) : (S.lockedBy && S.players[S.lockedBy]);
-      if (cur.phase === "reading") add("Open buzzers", "btn-gold", openBuzzers, true);
+      if (cur.phase === "reading") {
+        add(S.lockedOut.length ? "Open buzzers for everyone else" : "Open buzzers", "btn-gold", openBuzzers, true);
+        if (S.lockedOut.length) add("Nobody got it · show answer", "", revealNoOne, true);
+      }
       if (cur.phase === "open") { add("Nobody got it · show answer", "", revealNoOne, true); }
       if (cur.phase === "locked" || cur.phase === "dd") {
         const val = cur.dd ? cur.wager : cur.value;
@@ -1291,7 +1294,7 @@ details[open] summary::before { content: "− "; }
         add("Nobody got it · show answer", "", revealNoOne, true);
       }
       if (cur.phase === "revealed") add("Back to the board", "btn-gold", backToBoard, true);
-      $("deskNote").textContent = who ? "Ruling on " + who.name : cur.phase === "reading" ? "Read it out, then open buzzers" : "";
+      $("deskNote").textContent = who ? "Ruling on " + who.name : cur.phase === "reading" ? (S.lockedOut.length ? "Wrong answer. Reopen buzzers or move on" : "Read it out, then open buzzers") : "";
     } else {
       $("deskNote").textContent = b.round === "FJ" ? "" : b.round === "done" ? "Game over" : "Tap a clue";
     }
@@ -1425,6 +1428,7 @@ details[open] summary::before { content: "− "; }
     const who = cur.dd ? (cur.player && S.players[cur.player]) : (S.lockedBy && S.players[S.lockedBy]);
     if (who && cur.phase !== "revealed") kids.push(h("div", { class: "buzzed", text: who.name + (cur.dd ? " · " + money(cur.wager) : ""), style: { color: safeColor(who.color) } }));
     else if (cur.phase === "open") kids.push(h("div", { class: "meta", text: "Buzzers open" }));
+    else if (cur.phase === "reading" && S.lockedOut.length) kids.push(h("div", { class: "meta", text: "Wrong answer · others can steal" }));
     main.append(h("div", { class: "tv-clue" }, kids));
   }
 
