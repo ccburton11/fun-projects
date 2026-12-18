@@ -148,6 +148,8 @@ details[open] summary::before { content: "− "; }
 .tv-clue .meta { font-size: clamp(14px, 1.8vw, 26px); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 800; }
 .tv-clue .text { font-family: var(--display); font-weight: 700; font-size: clamp(28px, 4.4vw, 72px); line-height: 1.12; text-transform: uppercase; text-wrap: balance; max-width: 28ch; }
 .tv-clue .answer { font-size: clamp(20px, 2.6vw, 40px); color: var(--ok); font-weight: 800; }
+.tv-open { font-family: var(--display); font-weight: 900; font-size: clamp(32px, 5.5vw, 88px); letter-spacing: .06em; text-transform: uppercase; color: var(--bg); background: var(--accent); padding: .3em 1.1em; border-radius: 999px; box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); animation: tvOpen 1.6s ease-out infinite; }
+@keyframes tvOpen { 70% { box-shadow: 0 0 0 .5em transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 .tv-clue .buzzed { font-family: var(--display); font-weight: 900; font-size: clamp(28px, 4vw, 60px); text-transform: uppercase; }
 .tv .strip-inner { justify-content: center; flex-wrap: wrap; overflow: visible; }
 .tv .chip { min-width: 120px; padding: 8px 14px 8px 16px; }
@@ -175,7 +177,7 @@ details[open] summary::before { content: "− "; }
 
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 20; max-width: calc(100% - 32px); }
 
-@media (prefers-reduced-motion: reduce) { .buzzer[data-state="won"] { animation: none; } .buzzer { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .buzzer[data-state="won"], .tv-open { animation: none; } .buzzer { transition: none; } }
 @media (max-width: 520px) {
   .grid { gap: 4px; }
   .cat { font-size: 9px; letter-spacing: 0; padding: 6px 3px; overflow-wrap: normal; hyphens: auto; -webkit-hyphens: auto; }
@@ -1388,7 +1390,7 @@ details[open] summary::before { content: "− "; }
       const w = S.lockedBy ? S.players[S.lockedBy] : null;
       main.append(h("div", { class: "tv-clue" }, w
         ? [h("div", { class: "meta", text: "Buzzed in first" }), h("div", { class: "buzzed", text: w.name, style: { color: safeColor(w.color) } })]
-        : [h("div", { class: "meta", text: "Buzzers open" }), h("div", { class: "text", text: "Waiting for a buzz" })]));
+        : [h("div", { class: "tv-open", text: "Buzzers open" }), h("div", { class: "meta", text: "Buzz in on your phone" })]));
       return;
     }
     const b = S.board;
@@ -1427,7 +1429,10 @@ details[open] summary::before { content: "− "; }
     if (cur.answer) kids.push(h("div", { class: "answer", text: cur.answer }));
     const who = cur.dd ? (cur.player && S.players[cur.player]) : (S.lockedBy && S.players[S.lockedBy]);
     if (who && cur.phase !== "revealed") kids.push(h("div", { class: "buzzed", text: who.name + (cur.dd ? " · " + money(cur.wager) : ""), style: { color: safeColor(who.color) } }));
-    else if (cur.phase === "open") kids.push(h("div", { class: "meta", text: "Buzzers open" }));
+    else if (cur.phase === "open") {
+      kids.push(h("div", { class: "tv-open", text: "Buzzers open" }));
+      if (S.lockedOut.length) kids.push(h("div", { class: "meta", text: "Your chance to steal" }));
+    }
     else if (cur.phase === "reading" && S.lockedOut.length) kids.push(h("div", { class: "meta", text: "Wrong answer · others can steal" }));
     main.append(h("div", { class: "tv-clue" }, kids));
   }
