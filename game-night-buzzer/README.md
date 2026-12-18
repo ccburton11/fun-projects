@@ -21,6 +21,16 @@ A free buzzer and trivia board for game night, built to run in a phone browser.
 3. Players open the link from the host's **Copy link** button, enter a name, and tap **Join game**.
 4. For a board game, the host opens **Play from J! Archive** on the host desk.
 
+## When the host wants to play too
+
+On a trivia board, the host usually runs the game and doesn't buzz. To play along, check **I'm playing too** on the host desk.
+
+- The host gets a buzzer whenever buzzers are open, and shows up in the scores.
+- The host never sees the answer ahead of time. When someone buzzes in and says their answer out loud, the host taps **Send answer to (name)**. That player sees the answer on their phone and taps **I got it** or **I missed it**, and the score updates on its own.
+- If they missed it, buzzers open right back up so the others can steal.
+- If the host buzzes in, they say their answer out loud, tap **Check my answer**, and then tap Correct or Wrong.
+- The host can still tap Correct or Wrong at any time to make the call themselves.
+
 ## How it works
 
 It's a single static page (`index.html`) on GitHub Pages. Devices connect straight to the host's browser over WebRTC using [PeerJS](https://peerjs.com/) and its free public connection server. The host's browser holds the game (including the answers, which never get sent to phones or the TV) and saves it in local storage, so a host reload keeps the scores.

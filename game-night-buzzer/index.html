@@ -78,6 +78,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .buzzer[data-state="locked"], .buzzer[data-state="out"], .buzzer[data-state="wait"], .buzzer[data-state="sent"], .buzzer[data-state="closed"] { filter: grayscale(.85) brightness(.55); cursor: not-allowed; }
 .buzzer[data-state="won"] { animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 22px color-mix(in srgb, var(--c) 40%, var(--bg)), 0 0 0 24px var(--c), 0 16px 0 10px color-mix(in srgb, var(--c) 40%, #000); } }
+.buzzer.compact { width: min(48vw, 28vh, 200px); font-size: clamp(30px, 8vw, 42px); }
+.check-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 440px; margin-bottom: 16px; }
+.check-row .btn { min-height: 64px; font-size: 20px; }
+.toggles { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.toggle { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--muted); line-height: 1.35; cursor: pointer; }
+.toggle b { color: var(--fg); font-size: 15px; }
+.toggle input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent); flex: 0 0 auto; }
 .buzzer small { display: block; font-family: var(--body); font-size: 13px; font-weight: 600; letter-spacing: .08em; opacity: .85; margin-top: 4px; }
 
 /* Final round form on phones */
@@ -240,6 +247,10 @@ details[open] > summary::before { content: "− "; }
         <div class="clue-text" id="clueText"></div>
         <div class="clue-answer" id="clueAnswer" hidden></div>
       </div>
+      <div class="check-row" id="checkRow" hidden>
+        <button class="btn btn-ok" id="iGotIt" type="button">I got it</button>
+        <button class="btn btn-bad" id="iMissed" type="button">I missed it</button>
+      </div>
       <form class="final-form" id="finalForm" hidden novalidate>
         <div class="clue-meta" id="finalLabel"></div>
         <input id="finalInput" autocomplete="off">
@@ -284,7 +295,10 @@ details[open] > summary::before { content: "− "; }
           <div id="hostFinalPanel" hidden style="display:flex;flex-direction:column;gap:10px;margin-top:12px"></div>
           <div class="row" style="margin-top:12px">
             <button class="btn btn-small" id="nextRoundBtn" type="button">Next round</button>
-            <label class="desk-note" style="display:flex;gap:6px;align-items:center;flex:0 0 auto"><input type="checkbox" id="deductToggle" checked> Take points for wrong answers</label>
+          </div>
+          <div class="toggles">
+            <label class="toggle"><input type="checkbox" id="hostPlaysToggle"> <span><b>I'm playing too</b><br>You get a buzzer, and whoever buzzes in checks the answer on their own phone.</span></label>
+            <label class="toggle"><input type="checkbox" id="deductToggle" checked> <span>Take points for wrong answers</span></label>
           </div>
         </div>
 
@@ -378,6 +392,7 @@ details[open] > summary::before { content: "− "; }
   let joinTimer = null, reconnectTimer = null;
   let audio = null, wakeLock = null;
   let showHostAnswer = false;
+  let myCheck = null; // answer the host sent this player to check themselves
   let myFinal = { wagerSent: false, responseSent: false, fjKey: "" };
 
   // ---------- helpers ----------
@@ -556,6 +571,13 @@ details[open] > summary::before { content: "− "; }
     } else if (d.t === "final") {
       const c = conns.get(conn.peer);
       if (c && !c.screen) onFinalSubmit(c.pid, d);
+    } else if (d.t === "verdict") {
+      // The player who was sent the answer says whether they got it.
+      const c = conns.get(conn.peer);
+      const cur = isBoard() ? S.board.cur : null;
+      if (!c || c.screen || !cur || cur.check !== c.pid || typeof d.right !== "boolean") return;
+      if (!(cur.phase === "locked" || cur.phase === "dd") || answererOf(cur) !== c.pid) return;
+      if (d.right) ruleCorrect(); else ruleWrong();
     }
   }
   function buzzersOpen() {
@@ -567,7 +589,7 @@ details[open] > summary::before { content: "− "; }
   function tryLock(pid, seq) {
     if (!S || seq !== S.seq || S.lockedBy || S.lockedOut.includes(pid) || !S.players[pid]) return;
     if (!buzzersOpen()) return;
-    if (isBoard() && pid === S.hostPid) return;
+    if (isBoard() && pid === S.hostPid && !S.hostPlays) return;
     S.lockedBy = pid;
     if (isBoard()) S.board.cur.phase = "locked";
     changed();
@@ -585,8 +607,30 @@ details[open] > summary::before { content: "− "; }
     S.seq += 1; S.lockedBy = null;
     if (clearOut) S.lockedOut = [];
   }
-  // Players who can score in board mode (everyone but the host)
-  function contestants() { return Object.keys(S.players).filter(pid => !(isBoard() && pid === S.hostPid)); }
+  // Players who can score in board mode (everyone but the host, unless the host is playing too)
+  function contestants() { return Object.keys(S.players).filter(pid => !(isBoard() && pid === S.hostPid && !S.hostPlays)); }
+  function answererOf(cur) { return cur.dd ? cur.player : S.lockedBy; }
+  function clueKey() { const b = S.board; return b.round + ":" + b.cur.r + ":" + b.cur.c; }
+  // Send the answer privately to the player who buzzed in, so they can check themselves.
+  function sendAnswer(pid) {
+    const cur = S.board.cur;
+    const c = Array.from(conns.values()).find(x => x.pid === pid && !x.screen && x.conn.open);
+    if (!c) { toast((S.players[pid]?.name || "That player") + " isn't connected right now."); return; }
+    cur.check = pid;
+    changed(); // the state goes out first, so the player's phone knows it's their turn to check
+    try { c.conn.send({ t: "answer", key: clueKey(), a: curCell().a }); } catch {}
+  }
+  $("hostPlaysToggle").addEventListener("change", (e) => {
+    if (!S) return;
+    S.hostPlays = e.target.checked;
+    if (!S.hostPlays) {
+      S.lockedOut = S.lockedOut.filter(x => x !== S.hostPid);
+      if (S.lockedBy === S.hostPid) { S.lockedBy = null; if (isBoard() && S.board.cur) S.board.cur.phase = "open"; resetBuzzers(false); }
+      if (isBoard() && S.board.control === S.hostPid) S.board.control = null;
+    }
+    showHostAnswer = false;
+    changed();
+  });
 
   // ----- buzzer-only controls -----
   $("rightBtn").addEventListener("click", () => {
@@ -797,7 +841,7 @@ details[open] > summary::before { content: "− "; }
     const cell = G.rounds[b.round].rows[r][c];
     if (!cell) return;
     showHostAnswer = false;
-    b.cur = { c, r, cat: b.cats[c], value: cell.v, dd: cell.dd, phase: cell.dd ? "wager" : "reading", text: cell.dd ? "" : cell.q, answer: null, player: null, wager: null };
+    b.cur = { c, r, cat: b.cats[c], value: cell.v, dd: cell.dd, phase: cell.dd ? "wager" : "reading", text: cell.dd ? "" : cell.q, answer: null, player: null, wager: null, check: null };
     resetBuzzers(true);
     changed();
   }
@@ -808,6 +852,7 @@ details[open] > summary::before { content: "− "; }
     b.cur.text = curCell().q;
     b.cur.answer = curCell().a;
     b.used[b.cur.r][b.cur.c] = true;
+    b.cur.check = null;
     S.lockedBy = null;
     S.seq += 1;
   }
@@ -837,7 +882,10 @@ details[open] > summary::before { content: "− "; }
     if (deduct() || cur.dd) S.players[pid].score = (S.players[pid].score || 0) - (cur.dd ? cur.wager : cur.value);
     if (cur.dd) { finishClue(); changed(); return; }
     if (!S.lockedOut.includes(pid)) S.lockedOut.push(pid);
-    cur.phase = "reading";
+    cur.check = null;
+    // When the host is playing too, buzzers reopen right away so the others can steal.
+    cur.phase = S.hostPlays ? "open" : "reading";
+    if (pid === S.hostPid) showHostAnswer = false;
     resetBuzzers(false);
     changed();
   }
@@ -929,6 +977,7 @@ details[open] > summary::before { content: "− "; }
     S.lockedOut = S.lockedOut.filter(x => x !== pid);
     if (S.lockedBy === pid) { S.lockedBy = null; if (isBoard() && S.board.cur) S.board.cur.phase = "open"; resetBuzzers(false); }
     if (isBoard() && S.board.control === pid) S.board.control = null;
+    if (isBoard() && S.board.cur && S.board.cur.check === pid) S.board.cur.check = null;
     changed();
   }
   $("copyBtn").addEventListener("click", async () => {
@@ -973,7 +1022,13 @@ details[open] > summary::before { content: "− "; }
       render();
     });
     conn.on("data", (d) => {
-      if (!d || d.t !== "state" || !d.S || typeof d.S !== "object") return;
+      if (!d || typeof d !== "object") return;
+      if (d.t === "answer" && typeof d.a === "string" && typeof d.key === "string") {
+        myCheck = { key: d.key, a: d.a.slice(0, 300), sent: false };
+        try { navigator.vibrate?.([40, 60, 40]); } catch {}
+        render(); return;
+      }
+      if (d.t !== "state" || !d.S || typeof d.S !== "object") return;
       S = d.S; online = Array.isArray(d.online) ? d.online : [];
       render();
     });
@@ -1049,23 +1104,33 @@ details[open] > summary::before { content: "− "; }
     if (e.code === "Space" && entered && !["INPUT", "BUTTON", "SUMMARY", "SELECT"].includes(document.activeElement?.tagName)) { e.preventDefault(); buzz(); }
   });
 
+  function sendVerdict(right) {
+    if (!myCheck || myCheck.sent || role !== "player") return;
+    myCheck.sent = true;
+    try { hostConn.send({ t: "verdict", right }); } catch {}
+    render();
+  }
+  $("iGotIt").addEventListener("click", () => sendVerdict(true));
+  $("iMissed").addEventListener("click", () => sendVerdict(false));
+
   // Final round form (players)
   $("finalForm").addEventListener("submit", (e) => {
     e.preventDefault();
     const fj = S?.board?.fj;
-    if (!fj || role !== "player") return;
+    if (!fj || !(role === "player" || (role === "host" && S.hostPlays))) return;
+    const sendFinal = (m) => { if (role === "host") onFinalSubmit(myPid, m); else { try { hostConn.send({ t: "final", ...m }); } catch {} } };
     const val = $("finalInput").value;
     if (fj.phase === "wager") {
       const max = Math.max(0, S.players[myPid]?.score || 0);
       const w = parseInt(val, 10);
       if (!Number.isFinite(w) || w < 0 || w > max) { $("finalNote").textContent = "Pick a number from $0 to " + money(max) + "."; return; }
-      try { hostConn.send({ t: "final", wager: w }); } catch {}
+      sendFinal({ wager: w });
       myFinal.wagerSent = true;
       $("finalNote").textContent = "Wager locked: " + money(w);
     } else if (fj.phase === "clue") {
       const resp = cleanText(val, 120);
       if (!resp) { $("finalNote").textContent = "Type your answer first."; return; }
-      try { hostConn.send({ t: "final", response: resp }); } catch {}
+      sendFinal({ response: resp });
       myFinal.responseSent = true;
       $("finalNote").textContent = "Answer locked in.";
     }
@@ -1079,7 +1144,7 @@ details[open] > summary::before { content: "− "; }
   function playerList() {
     if (!S) return [];
     return Object.entries(S.players || {})
-      .filter(([pid]) => !(isBoard() && pid === S.hostPid))
+      .filter(([pid]) => !(isBoard() && pid === S.hostPid && !S.hostPlays))
       .sort((a, b) => (a[1].joined || 0) - (b[1].joined || 0));
   }
   function renderStrip(players, onlineSet) {
@@ -1123,8 +1188,11 @@ details[open] > summary::before { content: "− "; }
     const cur = board ? S.board.cur : null;
     const fj = board && S.board.round === "FJ" ? S.board.fj : null;
 
+    // A playing host only sees their buzzer while it can be pressed, to keep the desk close at hand.
+    const hostBuzzes = hostInBoard && S.hostPlays && cur && !cur.dd && cur.phase === "open" && !S.lockedBy;
     const bz = $("buzzer");
-    bz.hidden = hostInBoard || !!fj || (board && S.board.round === "done");
+    bz.hidden = (hostInBoard && !hostBuzzes) || !!fj || (board && S.board.round === "done");
+    bz.classList.toggle("compact", hostInBoard);
     bz.dataset.state = st;
     bz.style.setProperty("--c", myColor);
     bz.style.setProperty("--ink", inkFor(myColor));
@@ -1135,6 +1203,10 @@ details[open] > summary::before { content: "− "; }
     const card = $("clueCard");
     card.hidden = !(board && !hostInBoard && ((cur && cur.text) || fj));
     $("clueAnswer").hidden = true;
+    if (myCheck && !(board && cur && cur.check === myPid && myCheck.key === S.board.round + ":" + cur.r + ":" + cur.c)) myCheck = null;
+    const checking = !!myCheck && role === "player";
+    $("checkRow").hidden = !checking || myCheck.sent;
+    if (checking) bz.hidden = true;
     if (!card.hidden) {
       if (fj) {
         $("clueMeta").textContent = "Final round · " + fj.cat;
@@ -1144,6 +1216,7 @@ details[open] > summary::before { content: "− "; }
         $("clueMeta").textContent = cur.cat + " · " + (cur.dd ? "Double Down" : money(cur.value));
         $("clueText").textContent = cur.text;
         if (cur.answer) { $("clueAnswer").hidden = false; $("clueAnswer").textContent = "Answer: " + cur.answer; }
+        else if (checking) { $("clueAnswer").hidden = false; $("clueAnswer").textContent = "Answer: " + myCheck.a; }
       }
     }
 
@@ -1165,6 +1238,12 @@ details[open] > summary::before { content: "− "; }
     }
     if (board && S.board.round === "done") { kicker.textContent = "Game over"; head.textContent = "Thanks for playing"; return; }
 
+    if (checking) {
+      kicker.textContent = myCheck.sent ? "Sent to the host" : "Here's the answer";
+      head.textContent = myCheck.sent ? "Thanks!" : "Did you get it?";
+      sub.textContent = "YOU'RE UP";
+      return;
+    }
     if (S.lockedBy) {
       const w = S.players[S.lockedBy];
       kicker.textContent = S.lockedBy === myPid ? "You buzzed first" : "Buzzed in first";
@@ -1197,7 +1276,7 @@ details[open] > summary::before { content: "− "; }
         kicker.textContent = "Buzz sent"; head.textContent = "Checking…"; sub.textContent = "LOCKED";
       } else {
         kicker.textContent = S.lockedOut.length ? "Others can steal" : "Buzzers open";
-        head.textContent = hostInBoard ? "Waiting for a buzz" : "Go!";
+        head.textContent = hostInBoard && !S.hostPlays ? "Waiting for a buzz" : "Go!";
         sub.textContent = me?.name || "";
       }
       return;
@@ -1210,7 +1289,7 @@ details[open] > summary::before { content: "− "; }
 
   function renderFinalForm(fj) {
     const form = $("finalForm");
-    const eligible = fj && role === "player" && fj.eligible.includes(myPid);
+    const eligible = fj && (role === "player" || (role === "host" && S.hostPlays)) && fj.eligible.includes(myPid);
     const key = fj ? fj.cat + "|" + fj.phase : "";
     if (key !== myFinal.fjKey) { myFinal.fjKey = key; $("finalNote").textContent = ""; }
     const wagered = fj && fj.wagered.includes(myPid);
@@ -1272,6 +1351,7 @@ details[open] > summary::before { content: "− "; }
 
   function renderBoardDesk() {
     const b = S.board;
+    $("hostPlaysToggle").checked = !!S.hostPlays;
     $("hostRoundLabel").textContent = (ROUND_NAMES[b.round] || "Game over") + " · " + b.title;
     const ctl = b.control ? S.players[b.control] : null;
     $("hostControlNote").textContent = ctl ? ctl.name + " picks next" : "";
@@ -1287,10 +1367,11 @@ details[open] > summary::before { content: "− "; }
     if (cur) {
       const cell = curCell();
       $("hcMeta").textContent = cur.cat + " · " + (cur.dd ? "Double Down" : money(cur.value));
-      $("hcText").textContent = cell.q;
+      const hideClue = S.hostPlays && cur.dd && cur.phase === "wager";
+      $("hcText").textContent = hideClue ? "Double Down! Get the wager first." : cell.q;
       $("hcAnswer").textContent = "Answer: " + cell.a;
       $("hcAnswer").hidden = !(showHostAnswer || cur.phase === "revealed");
-      $("hcShowAnswer").hidden = cur.phase === "revealed";
+      $("hcShowAnswer").hidden = cur.phase === "revealed" || !!S.hostPlays;
       $("hcShowAnswer").textContent = showHostAnswer ? "Hide the answer" : "Show me the answer";
 
       const ddRow = $("ddRow");
@@ -1312,14 +1393,32 @@ details[open] > summary::before { content: "− "; }
         if (S.lockedOut.length) add("Nobody got it · show answer", "", revealNoOne, true);
       }
       if (cur.phase === "open") { add("Nobody got it · show answer", "", revealNoOne, true); }
+      let note = "";
       if (cur.phase === "locked" || cur.phase === "dd") {
         const val = cur.dd ? cur.wager : cur.value;
-        add("Correct +" + money(val), "btn-ok", ruleCorrect);
-        add("Wrong" + (cur.dd || deduct() ? " −" + money(val) : ""), "btn-bad", ruleWrong);
+        const pid = answererOf(cur), p = pid && S.players[pid];
+        const judge = () => {
+          add("Correct +" + money(val), "btn-ok", ruleCorrect);
+          add("Wrong" + (cur.dd || deduct() ? " −" + money(val) : ""), "btn-bad", ruleWrong);
+        };
+        if (!S.hostPlays || !p) judge();
+        else if (pid === S.hostPid) {
+          // The host buzzed in: say the answer out loud, then check it.
+          if (!showHostAnswer) { add("Check my answer", "btn-gold", () => { showHostAnswer = true; render(); }, true); note = "Say your answer out loud first"; }
+          else { judge(); note = "Were you right?"; }
+        } else if (cur.check !== pid) {
+          add("Send answer to " + p.name, "btn-gold", () => sendAnswer(pid), true);
+          judge();
+          note = "After " + p.name + " answers out loud";
+        } else {
+          note = p.name + " is checking the answer";
+          judge();
+          add("Send it again", "btn-quiet btn-small", () => sendAnswer(pid), true);
+        }
         add("Nobody got it · show answer", "", revealNoOne, true);
       }
       if (cur.phase === "revealed") add("Back to the board", "btn-gold", backToBoard, true);
-      $("deskNote").textContent = who ? "Ruling on " + who.name : cur.phase === "reading" ? (S.lockedOut.length ? "Wrong answer. Reopen buzzers or move on" : "Read it out, then open buzzers") : "";
+      $("deskNote").textContent = note ? note : who ? "Ruling on " + who.name : cur.phase === "reading" ? (S.lockedOut.length ? "Wrong answer. Reopen buzzers or move on" : "Read it out, then open buzzers") : "";
     } else {
       $("deskNote").textContent = b.round === "FJ" ? "" : b.round === "done" ? "Game over" : "Tap a clue";
     }
@@ -1335,7 +1434,7 @@ details[open] > summary::before { content: "− "; }
     if (panel.hidden) return;
     panel.append(h("div", { class: "clue-card", style: { "max-width": "none" } }, [
       h("div", { class: "clue-meta", text: "Final round · " + fj.cat }),
-      h("div", { class: "clue-text", text: G.FJ.q }),
+      h("div", { class: "clue-text", text: S.hostPlays && fj.phase === "wager" ? "Clue is hidden until wagers are in, since you're playing too." : G.FJ.q }),
       (fj.phase === "judge" || fj.phase === "done") ? h("div", { class: "clue-answer", text: "Answer: " + G.FJ.a }) : null,
     ]));
     if (!fj.eligible.length) {
@@ -1466,7 +1565,10 @@ details[open] > summary::before { content: "− "; }
     else kids.push(h("div", { class: "text", text: cur.text }));
     if (cur.answer) kids.push(h("div", { class: "answer", text: cur.answer }));
     const who = cur.dd ? (cur.player && S.players[cur.player]) : (S.lockedBy && S.players[S.lockedBy]);
-    if (who && cur.phase !== "revealed") kids.push(h("div", { class: "buzzed", text: who.name + (cur.dd ? " · " + money(cur.wager) : ""), style: { color: safeColor(who.color) } }));
+    if (who && cur.phase !== "revealed") {
+      kids.push(h("div", { class: "buzzed", text: who.name + (cur.dd ? " · " + money(cur.wager) : ""), style: { color: safeColor(who.color) } }));
+      if (cur.check) kids.push(h("div", { class: "meta", text: "Checking the answer…" }));
+    }
     else if (cur.phase === "open") {
       kids.push(h("div", { class: "tv-open", text: "Buzzers open" }));
       if (S.lockedOut.length) kids.push(h("div", { class: "meta", text: "Your chance to steal" }));
