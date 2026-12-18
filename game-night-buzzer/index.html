@@ -1412,7 +1412,6 @@ details[open] > summary::before { content: "− "; }
         if (S.lockedOut.length) add("Nobody got it · show answer", "", revealNoOne, true);
       }
       if (cur.phase === "open") { add("Nobody got it · show answer", "", revealNoOne, true); }
-      let note = "";
       if (cur.phase === "locked" || cur.phase === "dd") {
         const val = cur.dd ? cur.wager : cur.value;
         const pid = answererOf(cur), p = pid && S.players[pid];
@@ -1423,22 +1422,21 @@ details[open] > summary::before { content: "− "; }
         if (!S.hostPlays || !p) judge();
         else if (pid === S.hostPid) {
           // The host buzzed in: say the answer out loud, then check it.
-          if (!showHostAnswer) { add("Check my answer", "btn-gold", () => { showHostAnswer = true; render(); }, true); note = "Say your answer out loud first"; }
-          else { judge(); note = "Were you right?"; }
+          if (!showHostAnswer) { add("Check my answer", "btn-gold", () => { showHostAnswer = true; render(); }, true); }
+          else judge();
         } else if (cur.check !== pid) {
           add("Send answer to " + p.name, "btn-gold", () => sendAnswer(pid), true);
           judge();
         } else {
-          note = p.name + " is checking the answer";
           judge();
           add("Send it again", "btn-quiet btn-small", () => sendAnswer(pid), true);
         }
         add("Nobody got it · show answer", "", revealNoOne, true);
       }
       if (cur.phase === "revealed") add("Back to the board", "btn-gold", backToBoard, true);
-      $("deskNote").textContent = note ? note : who ? "" : cur.phase === "reading" ? (S.lockedOut.length ? "Wrong answer. Reopen buzzers or move on" : "Read it out, then open buzzers") : "";
+      $("deskNote").textContent = "";
     } else {
-      $("deskNote").textContent = b.round === "FJ" ? "" : b.round === "done" ? "Game over" : boardDone ? "Every clue is played" : "Tap a clue";
+      $("deskNote").textContent = "";
     }
 
     renderFinalDesk();
