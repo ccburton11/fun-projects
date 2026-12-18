@@ -76,7 +76,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   transition: transform .06s ease, filter .2s ease, box-shadow .06s ease;
   touch-action: manipulation; user-select: none; -webkit-user-select: none; margin-bottom: 16px;
 }
-.buzzer:active:not(:disabled) { transform: translateY(10px); box-shadow: 0 0 0 10px color-mix(in srgb, var(--c) 28%, var(--bg)), 0 0 0 12px var(--line), 0 6px 0 10px color-mix(in srgb, var(--c) 40%, #000); }
+.buzzer[data-state="ready"]:active { transform: translateY(10px); box-shadow: 0 0 0 10px color-mix(in srgb, var(--c) 28%, var(--bg)), 0 0 0 12px var(--line), 0 6px 0 10px color-mix(in srgb, var(--c) 40%, #000); }
 .buzzer[data-state="locked"], .buzzer[data-state="out"], .buzzer[data-state="wait"], .buzzer[data-state="sent"], .buzzer[data-state="closed"] { filter: grayscale(.85) brightness(.55); cursor: not-allowed; }
 .buzzer[data-state="won"] { animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 22px color-mix(in srgb, var(--c) 40%, var(--bg)), 0 0 0 24px var(--c), 0 16px 0 10px color-mix(in srgb, var(--c) 40%, #000); } }
@@ -307,6 +307,7 @@ details[open] > summary::before { content: "− "; }
             <label class="toggle"><input type="checkbox" id="hostPlaysToggle"> <span><b>I'm playing too</b></span></label>
             <label class="toggle"><input type="checkbox" id="autoOpenToggle"> <span>Open buzzers automatically after 7.56 seconds</span></label>
             <label class="toggle"><input type="checkbox" id="deductToggle" checked> <span>Take points for wrong answers</span></label>
+            <label class="toggle"><input type="checkbox" id="earlyOffToggle"> <span>Turn off early buzz lockout</span></label>
           </div>
         </div>
 
@@ -593,6 +594,9 @@ details[open] > summary::before { content: "− "; }
     } else if (d.t === "final") {
       const c = conns.get(conn.peer);
       if (c && !c.screen) onFinalSubmit(c.pid, d);
+    } else if (d.t === "early") {
+      const c = conns.get(conn.peer);
+      if (c && !c.screen && isBoard() && S.board.cur && S.board.cur.phase === "reading") noteEarly(c.pid);
     } else if (d.t === "verdict") {
       // The player who was sent the answer says whether they got it.
       const c = conns.get(conn.peer);
@@ -608,7 +612,10 @@ details[open] > summary::before { content: "− "; }
     const cur = S.board.cur;
     return !!(cur && cur.phase === "open");
   }
+  const earlyPenalty = {}; // pid -> time their early-press lockout ends (host clock)
+  function noteEarly(pid) { if (!S.earlyOff) earlyPenalty[pid] = performance.now() + 250; }
   function tryLock(pid, seq) {
+    if (!S.earlyOff && earlyPenalty[pid] && performance.now() < earlyPenalty[pid]) return;
     if (!S || seq !== S.seq || S.lockedBy || S.lockedOut.includes(pid) || !S.players[pid]) return;
     if (!buzzersOpen()) return;
     if (isBoard() && pid === S.hostPid && !S.hostPlays) return;
@@ -905,6 +912,7 @@ details[open] > summary::before { content: "− "; }
       if (S.autoOpen && c && c.phase === "reading" && clueKey() === key) openBuzzers();
     }, AUTO_OPEN_MS);
   }
+  $("earlyOffToggle").addEventListener("change", (e) => { if (S) { S.earlyOff = e.target.checked; changed(); } });
   $("autoOpenToggle").addEventListener("change", (e) => {
     if (!S) return;
     S.autoOpen = e.target.checked;
@@ -1146,10 +1154,23 @@ details[open] > summary::before { content: "− "; }
       if (!cur || cur.phase !== "open") return "closed";
     }
     if (myBuzzSeq === S.seq) return "sent";
+    if (earlyLocked()) return "closed";
     return "ready";
   }
+  // Quarter-second lockout: pressing before buzzers open locks you out for 250 ms.
+  const EARLY_LOCK_MS = 250;
+  let earlyUntil = 0;
+  function earlyLocked() { return performance.now() < earlyUntil; }
   function buzz() {
-    if (role === "tv" || buzzState() !== "ready") return;
+    if (role === "tv") return;
+    const st = buzzState();
+    if (st === "closed" && S && !S.earlyOff) {
+      earlyUntil = performance.now() + EARLY_LOCK_MS;
+      if (role === "host") noteEarly(myPid); else { try { hostConn.send({ t: "early" }); } catch {} }
+      clearTimeout(buzz.t); buzz.t = setTimeout(render, EARLY_LOCK_MS + 10);
+      return;
+    }
+    if (st !== "ready") return;
     myBuzzSeq = S.seq;
     try { navigator.vibrate?.(60); } catch {}
     if (role === "host") tryLock(myPid, S.seq);
@@ -1252,7 +1273,7 @@ details[open] > summary::before { content: "− "; }
     bz.dataset.state = st;
     bz.style.setProperty("--c", myColor);
     bz.style.setProperty("--ink", inkFor(myColor));
-    bz.disabled = st !== "ready";
+    bz.setAttribute("aria-disabled", st === "ready" ? "false" : "true");
     bz.setAttribute("aria-label", st === "ready" ? "Buzz in" : "Buzzer locked");
 
     // Clue card for players (host has its own panel)
@@ -1380,7 +1401,7 @@ details[open] > summary::before { content: "− "; }
       $("rightBtn").disabled = !S.lockedBy;
       $("wrongBtn").disabled = !S.lockedBy;
       const w = S.lockedBy ? S.players[S.lockedBy] : null;
-      $("deskNote").textContent = w ? "Ruling on " + (w.name || "player") : (S.lockedOut.length ? S.lockedOut.length + " locked out" : "No one buzzed yet");
+      $("deskNote").textContent = "";
     } else {
       renderBoardDesk();
     }
@@ -1411,6 +1432,7 @@ details[open] > summary::before { content: "− "; }
     const b = S.board;
     $("hostPlaysToggle").checked = !!S.hostPlays;
     $("autoOpenToggle").checked = !!S.autoOpen;
+    $("earlyOffToggle").checked = !!S.earlyOff;
     const grid = $("hostGrid");
     grid.replaceWith(Object.assign(gridEl(b, true), { id: "hostGrid" }));
     $("hostGrid").hidden = b.round === "FJ" || b.round === "done" || !!b.cur;
