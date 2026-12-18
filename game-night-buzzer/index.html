@@ -5,17 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#161A31">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="description" content="A free buzzer for game night. Everyone joins with a room code, first buzz locks everyone else out, and the host keeps score.">
+<meta name="description" content="A free buzzer and trivia board for game night. Phones are the buzzers, a TV or laptop shows the board, and the host keeps score.">
 <title>Game Night Buzzer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Big+Shoulders+Display:wght@700;900&display=swap">
 <style>
-/* Layout: one-screen studio console. Score strip on top, status line, giant buzzer, host desk below. Deliberately single dark theme. */
+/* Layout: studio console. Score strip on top, stage in the middle (buzzer, board or clue), host desk below. TV role fills the screen with the board. Deliberately single dark theme. */
 :root {
   --bg: #0C0F1E;
   --panel: #161A31;
   --panel-2: #1E2342;
+  --cell: #232A52;
   --line: #2C3260;
   --fg: #F3F1E8;
   --muted: #9CA1C6;
@@ -31,63 +32,71 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--fg);
-  font-family: var(--body);
-  font-size: 16px;
-  -webkit-tap-highlight-color: transparent;
-}
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; -webkit-tap-highlight-color: transparent; }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--panel); }
 button { font: inherit; color: inherit; cursor: pointer; }
-button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 .app { min-height: 100%; display: flex; flex-direction: column; }
 
 /* Score strip */
-.board { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
-.board-inner { display: flex; gap: 8px; overflow-x: auto; padding-block: 10px; scrollbar-width: none; }
-.board-inner::-webkit-scrollbar { display: none; }
+.board-strip { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
+.strip-inner { display: flex; gap: 8px; overflow-x: auto; padding-block: 10px; scrollbar-width: none; }
+.strip-inner::-webkit-scrollbar { display: none; }
 .chip { flex: 0 0 auto; min-width: 74px; display: flex; flex-direction: column; gap: 2px; padding: 6px 10px 6px 12px; border-radius: 10px; background: var(--panel-2); position: relative; overflow: hidden; border: 2px solid transparent; }
 .chip::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--c); }
 .chip.is-up { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, var(--panel-2)); }
 .chip.is-away { opacity: .45; }
 .chip.is-me .chip-name::after { content: " (you)"; color: var(--muted); font-weight: 400; }
 .chip-name { font-size: 12px; font-weight: 600; white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.chip-name .ctl { color: var(--accent); margin-left: 4px; }
 .chip-score { font-family: var(--display); font-weight: 900; font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; }
-.board-empty { color: var(--muted); font-size: 13px; padding-block: 16px; }
+.chip-score.neg { color: var(--bad); }
+.strip-empty { color: var(--muted); font-size: 13px; padding-block: 16px; }
 
-/* Main stage */
+/* Stage */
 .stage { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 18px; padding-block: 20px 24px; }
-.status { text-align: center; min-height: 86px; display: flex; flex-direction: column; justify-content: center; gap: 4px; max-width: 100%; }
+.status { text-align: center; min-height: 78px; display: flex; flex-direction: column; justify-content: center; gap: 4px; max-width: 100%; }
 .status-kicker { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
-.status-main { font-family: var(--display); font-weight: 900; font-size: clamp(34px, 11vw, 56px); line-height: 1; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
+.status-main { font-family: var(--display); font-weight: 900; font-size: clamp(32px, 10vw, 54px); line-height: 1; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
+.clue-card { width: 100%; max-width: 560px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.clue-meta { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); font-weight: 800; }
+.clue-text { font-size: 18px; line-height: 1.4; text-wrap: pretty; }
+.clue-answer { font-size: 15px; color: var(--ok); font-weight: 600; }
 
 .buzzer {
-  --c: #3A3F5E;
-  --ink: #fff;
-  width: min(76vw, 44vh, 340px); max-width: 100%; aspect-ratio: 1; border-radius: 50%;
-  border: 0; position: relative;
+  --c: #3A3F5E; --ink: #fff;
+  width: min(72vw, 40vh, 320px); max-width: 100%; aspect-ratio: 1; border-radius: 50%; border: 0; position: relative;
   background: radial-gradient(circle at 38% 30%, color-mix(in srgb, var(--c) 55%, #fff) 0%, var(--c) 42%, color-mix(in srgb, var(--c) 62%, #000) 100%);
   box-shadow: 0 0 0 10px color-mix(in srgb, var(--c) 28%, var(--bg)), 0 0 0 12px var(--line), 0 16px 0 10px color-mix(in srgb, var(--c) 40%, #000);
-  color: var(--ink);
-  font-family: var(--display); font-weight: 900; font-size: clamp(40px, 13vw, 64px); letter-spacing: .04em;
+  color: var(--ink); font-family: var(--display); font-weight: 900; font-size: clamp(40px, 12vw, 60px); letter-spacing: .04em;
   transition: transform .06s ease, filter .2s ease, box-shadow .06s ease;
-  touch-action: manipulation; user-select: none; -webkit-user-select: none;
-  margin-bottom: 16px;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none; margin-bottom: 16px;
 }
 .buzzer:active:not(:disabled) { transform: translateY(10px); box-shadow: 0 0 0 10px color-mix(in srgb, var(--c) 28%, var(--bg)), 0 0 0 12px var(--line), 0 6px 0 10px color-mix(in srgb, var(--c) 40%, #000); }
-.buzzer[data-state="locked"], .buzzer[data-state="out"], .buzzer[data-state="wait"], .buzzer[data-state="sent"] { filter: grayscale(.85) brightness(.55); cursor: not-allowed; }
+.buzzer[data-state="locked"], .buzzer[data-state="out"], .buzzer[data-state="wait"], .buzzer[data-state="sent"], .buzzer[data-state="closed"] { filter: grayscale(.85) brightness(.55); cursor: not-allowed; }
 .buzzer[data-state="won"] { animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 22px color-mix(in srgb, var(--c) 40%, var(--bg)), 0 0 0 24px var(--c), 0 16px 0 10px color-mix(in srgb, var(--c) 40%, #000); } }
 .buzzer small { display: block; font-family: var(--body); font-size: 13px; font-weight: 600; letter-spacing: .08em; opacity: .85; margin-top: 4px; }
 
+/* Final round form on phones */
+.final-form { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.final-form input { font: inherit; font-size: 20px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); width: 100%; }
+
+/* Trivia board grid (TV and host) */
+.grid { --cols: 6; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 6px; width: 100%; }
+.cat { background: var(--panel-2); border-radius: 8px; padding: 8px 6px; min-height: 64px; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 800; font-size: 11px; line-height: 1.2; text-transform: uppercase; letter-spacing: .03em; overflow-wrap: anywhere; color: var(--accent); }
+.cell { background: var(--cell); border: 0; border-radius: 8px; min-height: 48px; font-family: var(--display); font-weight: 900; font-size: clamp(18px, 4.5vw, 30px); color: var(--fg); font-variant-numeric: tabular-nums; }
+.cell:disabled { cursor: default; }
+.cell.used, .cell.missing { background: color-mix(in srgb, var(--cell) 35%, var(--bg)); color: transparent; }
+.cell.picking:not(:disabled):hover { background: color-mix(in srgb, var(--cell) 70%, var(--accent)); }
+.round-label { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+
 /* Host desk */
-.desk { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
-.desk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.desk { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+.desk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .desk-title { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 800; }
-.desk-note { font-size: 12px; color: var(--muted); }
+.desk-note { font-size: 12px; color: var(--muted); line-height: 1.4; }
 .share { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--bg); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; }
 .share-code { font-family: var(--display); font-weight: 900; font-size: 30px; letter-spacing: .08em; color: var(--accent); }
 .share-text { flex: 1 1 140px; min-width: 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
@@ -96,9 +105,13 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .btn:disabled { opacity: .38; cursor: not-allowed; }
 .btn-ok { background: var(--ok); color: #062317; border-color: transparent; }
 .btn-bad { background: var(--bad); color: #2A0606; border-color: transparent; }
+.btn-gold { background: var(--accent); color: #2A1E00; border-color: transparent; }
 .btn-wide { grid-column: 1 / -1; }
 .btn-quiet { background: transparent; }
 .btn-small { min-height: 40px; padding: 8px 12px; font-size: 14px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.row > * { flex: 1 1 auto; }
+.field-inline { font: inherit; font-size: 16px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); min-width: 0; }
 details { border-top: 1px solid var(--line); padding-top: 10px; }
 summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--muted); list-style: none; padding: 4px 0; }
 summary::-webkit-details-marker { display: none; }
@@ -109,10 +122,11 @@ details[open] summary::before { content: "− "; }
 .edit-swatch { width: 8px; height: 32px; border-radius: 4px; background: var(--c); }
 .edit-name { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .step { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); font-weight: 800; font-size: 20px; }
-.edit-score { width: 56px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); text-align: center; font-family: var(--display); font-weight: 900; font-size: 22px; font-variant-numeric: tabular-nums; }
+.edit-score { width: 76px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); text-align: center; font-family: var(--display); font-weight: 900; font-size: 20px; font-variant-numeric: tabular-nums; }
 .del { height: 40px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 12px; }
-.danger-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
-.danger-row .desk-note { flex: 1 1 160px; }
+.judge-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; background: var(--bg); border-radius: 10px; padding: 8px; }
+.judge-row .who { font-weight: 700; font-size: 14px; }
+.judge-row .said { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
 
 /* Footer */
 .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); flex-wrap: wrap; }
@@ -121,13 +135,34 @@ details[open] summary::before { content: "− "; }
 .dot.on { background: var(--ok); }
 .linkbtn { background: none; border: 0; color: var(--muted); text-decoration: underline; padding: 6px 0; font-size: 13px; }
 
+/* TV screen */
+.tv { flex: 1; display: flex; flex-direction: column; gap: 2vh; padding-block: 2vh; min-height: 0; }
+.tv-top { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.tv-title { font-family: var(--display); font-weight: 900; font-size: clamp(22px, 3vw, 40px); text-transform: uppercase; }
+.tv-join { font-size: clamp(13px, 1.4vw, 18px); color: var(--muted); }
+.tv-join b { color: var(--accent); font-family: var(--display); font-size: 1.6em; letter-spacing: .08em; }
+.tv-main { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+.tv .cat { font-size: clamp(11px, 1.5vw, 22px); min-height: 11vh; }
+.tv .cell { font-size: clamp(22px, 4.2vw, 64px); min-height: 11vh; }
+.tv-clue { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 3vh; padding: 4vh 4vw; background: var(--cell); border-radius: 16px; min-height: 60vh; }
+.tv-clue .meta { font-size: clamp(14px, 1.8vw, 26px); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 800; }
+.tv-clue .text { font-family: var(--display); font-weight: 700; font-size: clamp(28px, 4.4vw, 72px); line-height: 1.12; text-transform: uppercase; text-wrap: balance; max-width: 28ch; }
+.tv-clue .answer { font-size: clamp(20px, 2.6vw, 40px); color: var(--ok); font-weight: 800; }
+.tv-clue .buzzed { font-family: var(--display); font-weight: 900; font-size: clamp(28px, 4vw, 60px); text-transform: uppercase; }
+.tv .strip-inner { justify-content: center; flex-wrap: wrap; overflow: visible; }
+.tv .chip { min-width: 120px; padding: 8px 14px 8px 16px; }
+.tv .chip-name { font-size: clamp(13px, 1.4vw, 20px); max-width: 220px; }
+.tv .chip-score { font-size: clamp(26px, 3vw, 46px); }
+.tv-results { display: grid; gap: 10px; width: 100%; max-width: 900px; margin: 0 auto; }
+.tv-results .judge-row { font-size: clamp(14px, 1.8vw, 24px); grid-template-columns: 10px minmax(0, 1fr) auto auto; }
+
 /* Landing */
 .join { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px; max-width: 440px; width: 100%; margin: 0 auto; padding-block: 32px; }
 .logo { font-family: var(--display); font-weight: 900; font-size: clamp(52px, 17vw, 84px); line-height: .9; text-transform: uppercase; }
 .logo span { color: var(--accent); display: block; }
 .lede { color: var(--muted); line-height: 1.55; max-width: 40ch; margin: 0; }
-.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
-.tab { border: 0; border-radius: 9px; padding: 12px; font-weight: 800; background: transparent; color: var(--muted); }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+.tab { border: 0; border-radius: 9px; padding: 12px 6px; font-weight: 800; font-size: 14px; background: transparent; color: var(--muted); }
 .tab[aria-selected="true"] { background: var(--panel-2); color: var(--fg); box-shadow: inset 0 -3px 0 var(--accent); }
 .form { display: flex; flex-direction: column; gap: 16px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
@@ -141,7 +176,12 @@ details[open] summary::before { content: "− "; }
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 20; max-width: calc(100% - 32px); }
 
 @media (prefers-reduced-motion: reduce) { .buzzer[data-state="won"] { animation: none; } .buzzer { transition: none; } }
-@media (min-width: 760px) { .stage { padding-block: 32px; } }
+@media (max-width: 520px) {
+  .grid { gap: 4px; }
+  .cat { font-size: 9px; letter-spacing: 0; padding: 6px 3px; overflow-wrap: normal; hyphens: auto; -webkit-hyphens: auto; }
+  .cell { font-size: clamp(12px, 3.6vw, 20px); min-height: 42px; }
+}
+@media (min-width: 760px) { .stage { padding-block: 28px; } .cat { font-size: 13px; } }
 </style>
 </head>
 <body>
@@ -149,18 +189,19 @@ details[open] summary::before { content: "− "; }
   <section class="join wrap" id="join">
     <div class="logo">Game Night<span>Buzzer</span></div>
     <p class="lede">Okay, here's how this works. Everybody joins with the same room code and gets their own buzzer color. When you think you know it, hit your buzzer. First one in locks everyone else out, and the host makes the call on whether you got it right. Each right answer is one point, and the scores stay up top the whole game. Good luck, y'all!</p>
-    <div class="tabs" role="tablist" aria-label="Join or host">
+    <div class="tabs" role="tablist" aria-label="How you're joining">
       <button class="tab" id="tabJoin" role="tab" type="button" aria-selected="true">Join a game</button>
       <button class="tab" id="tabHost" role="tab" type="button" aria-selected="false">Host a game</button>
+      <button class="tab" id="tabTv" role="tab" type="button" aria-selected="false">TV screen</button>
     </div>
     <form id="joinForm" class="form" novalidate>
-      <div class="field">
+      <div class="field" id="nameField">
         <label for="nameInput">Your name</label>
-        <input id="nameInput" maxlength="16" autocomplete="nickname" placeholder="e.g. Sam" required>
+        <input id="nameInput" maxlength="16" autocomplete="nickname" placeholder="e.g. Sam">
       </div>
       <div class="field">
         <label for="codeInput">Room code</label>
-        <input id="codeInput" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="e.g. FRDY" required>
+        <input id="codeInput" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="e.g. FRDY">
         <span class="hint" id="codeHint">Use the code your host gave you.</span>
       </div>
       <div class="err" id="joinErr" role="alert"></div>
@@ -169,13 +210,27 @@ details[open] summary::before { content: "− "; }
   </section>
 
   <div id="game" class="app" hidden>
-    <header class="board"><div class="board-inner wrap" id="board"></div></header>
-    <main class="stage wrap">
+    <header class="board-strip" id="stripWrap"><div class="strip-inner wrap" id="strip"></div></header>
+
+    <!-- Player + host view -->
+    <main class="stage wrap" id="stage">
       <div class="status" aria-live="polite">
-        <div class="status-kicker" id="kicker">Buzzers open</div>
-        <div class="status-main" id="headline">Get ready</div>
+        <div class="status-kicker" id="kicker"></div>
+        <div class="status-main" id="headline"></div>
       </div>
+      <div class="clue-card" id="clueCard" hidden>
+        <div class="clue-meta" id="clueMeta"></div>
+        <div class="clue-text" id="clueText"></div>
+        <div class="clue-answer" id="clueAnswer" hidden></div>
+      </div>
+      <form class="final-form" id="finalForm" hidden novalidate>
+        <div class="clue-meta" id="finalLabel"></div>
+        <input id="finalInput" autocomplete="off">
+        <button class="btn btn-gold" id="finalSubmit" type="submit">Lock it in</button>
+        <div class="desk-note" id="finalNote"></div>
+      </form>
       <button class="buzzer" id="buzzer" type="button" data-state="wait">BUZZ<small id="buzzerSub"></small></button>
+
       <section class="desk" id="desk" hidden aria-label="Host controls">
         <div class="desk-head"><span class="desk-title">Host desk</span><span class="desk-note" id="deskNote"></span></div>
         <div class="share">
@@ -183,21 +238,76 @@ details[open] summary::before { content: "− "; }
           <span class="share-text" id="shareLink"></span>
           <button class="btn btn-small" id="copyBtn" type="button">Copy link</button>
         </div>
-        <div class="actions">
+
+        <!-- Buzzer-only controls -->
+        <div id="buzzerDesk" class="actions">
           <button class="btn btn-ok" id="rightBtn" type="button">Correct +1</button>
           <button class="btn btn-bad" id="wrongBtn" type="button">Wrong</button>
           <button class="btn btn-wide" id="resetBtn" type="button">Reset buzzers</button>
         </div>
+
+        <!-- Trivia board controls -->
+        <div id="boardDesk" hidden>
+          <div class="desk-head" style="margin-bottom:8px"><span class="round-label" id="hostRoundLabel"></span><span class="desk-note" id="hostControlNote"></span></div>
+          <div class="grid" id="hostGrid"></div>
+          <div id="hostCluePanel" hidden style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
+            <div class="clue-card" style="max-width:none">
+              <div class="clue-meta" id="hcMeta"></div>
+              <div class="clue-text" id="hcText"></div>
+              <button class="btn btn-small btn-quiet" id="hcShowAnswer" type="button">Show me the answer</button>
+              <div class="clue-answer" id="hcAnswer" hidden></div>
+            </div>
+            <div class="row" id="ddRow" hidden>
+              <select class="field-inline" id="ddPlayer" aria-label="Player who found the Double Down"></select>
+              <input class="field-inline" id="ddWager" type="number" inputmode="numeric" min="0" placeholder="Wager" aria-label="Wager">
+              <button class="btn btn-gold btn-small" id="ddGo" type="button">Show clue</button>
+            </div>
+            <div class="actions" id="clueActions"></div>
+          </div>
+          <div id="hostFinalPanel" hidden style="display:flex;flex-direction:column;gap:10px;margin-top:12px"></div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn btn-small" id="nextRoundBtn" type="button">Next round</button>
+            <label class="desk-note" style="display:flex;gap:6px;align-items:center;flex:0 0 auto"><input type="checkbox" id="deductToggle" checked> Take points for wrong answers</label>
+          </div>
+        </div>
+
+        <details id="loadDetails">
+          <summary id="loadSummary">Play a trivia board</summary>
+          <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+            <p class="desk-note" style="margin:0">Load a full board from J-Archive, the fan-made archive of TV quiz show games. Put this page on a TV or laptop with the <b>TV screen</b> option so everyone can see the board, and you run the game from your phone.</p>
+            <div class="row">
+              <button class="btn btn-gold btn-small" id="loadRandomBtn" type="button">Random game</button>
+              <button class="btn btn-small" id="loadSampleBtn" type="button">Sample game (offline)</button>
+            </div>
+            <div class="row">
+              <input class="field-inline" id="gameIdInput" placeholder="J-Archive link or game id" aria-label="J-Archive game link or id">
+              <button class="btn btn-small" id="loadIdBtn" type="button" style="flex:0 0 auto">Load</button>
+            </div>
+            <div class="desk-note" id="loadStatus" role="status"></div>
+            <button class="btn btn-small btn-quiet" id="endBoardBtn" type="button" hidden>Go back to buzzer only</button>
+          </div>
+        </details>
+
         <details id="editDetails">
           <summary>Edit scores &amp; players</summary>
           <div class="edit-list" id="editList"></div>
-          <div class="danger-row">
+          <div class="row" style="margin-top:12px">
             <span class="desk-note" id="newGameNote">Zero every score to start a new game.</span>
-            <button class="btn btn-quiet btn-small" id="newGameBtn" type="button">New game</button>
+            <button class="btn btn-quiet btn-small" id="newGameBtn" type="button" style="flex:0 0 auto">New game</button>
           </div>
         </details>
       </section>
     </main>
+
+    <!-- TV view -->
+    <main class="tv wrap" id="tv" hidden>
+      <div class="tv-top">
+        <span class="tv-title" id="tvTitle"></span>
+        <span class="tv-join" id="tvJoin"></span>
+      </div>
+      <div class="tv-main" id="tvMain"></div>
+    </main>
+
     <footer class="foot wrap">
       <span><span class="dot" id="connDot"></span>Room <b id="roomLabel"></b> · <span id="hostState"></span></span>
       <button class="linkbtn" id="leaveBtn" type="button">Leave room</button>
@@ -213,6 +323,7 @@ details[open] summary::before { content: "− "; }
   // so only one person can host a given room.
   const PREFIX = "gamenightbuzzer-v1-";
   const PALETTE = ["#E8473B","#2F8CFF","#2EC27E","#F5B700","#A65BFF","#FF7A1A","#13C4C4","#FF4FA3","#8BCB2E","#C08552","#6C7BFF","#D9D9D9","#9E2A5E","#00876C"];
+  const ROUND_NAMES = { J: "Round 1", DJ: "Round 2 (double values)", FJ: "Final round" };
   const $ = (id) => document.getElementById(id);
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -225,17 +336,21 @@ details[open] summary::before { content: "− "; }
     store.set("gnb.pid", myPid);
   }
 
-  let mode = "join";          // landing tab: join | host
-  let role = null;            // in game: host | player
+  let mode = "join";          // landing tab: join | host | tv
+  let role = null;            // in game: host | player | tv
   let peer = null, hostConn = null;
-  const conns = new Map();    // host: peerId -> { conn, pid }
-  let S = null;               // game state (host owns it, players receive it)
+  const conns = new Map();    // host: peerId -> { conn, pid, screen }
+  let S = null;               // public game state (host owns it, everyone else receives it)
+  let G = null;               // host only: the loaded board with answers
+  let finalSubs = {};         // host only: { pid: { wager, response } }
   let online = [];
   let code = "", myName = "";
   let entered = false, connected = false, leaving = false;
   let myBuzzSeq = -1, lastLocked = null;
   let joinTimer = null, reconnectTimer = null;
   let audio = null, wakeLock = null;
+  let showHostAnswer = false;
+  let myFinal = { wagerSent: false, responseSent: false, fjKey: "" };
 
   // ---------- helpers ----------
   function toast(msg) {
@@ -245,10 +360,11 @@ details[open] summary::before { content: "− "; }
   function h(tag, props = {}, kids = []) {
     const el = document.createElement(tag);
     for (const [k, v] of Object.entries(props)) {
+      if (v === undefined || v === null || v === false) continue;
       if (k === "text") el.textContent = v;
       else if (k === "style") for (const [sk, sv] of Object.entries(v)) el.style.setProperty(sk, sv);
       else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-      else el.setAttribute(k, v);
+      else el.setAttribute(k, v === true ? "" : v);
     }
     for (const kid of [].concat(kids)) if (kid) el.append(kid);
     return el;
@@ -258,16 +374,17 @@ details[open] summary::before { content: "− "; }
     return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.6 ? "#14121F" : "#FFFFFF";
   }
   const safeColor = (c) => (typeof c === "string" && /^#[0-9A-Fa-f]{6}$/.test(c)) ? c : "#5A5F80";
-  const cleanName = (s) => String(s || "").replace(/[\u0000-\u001f​-‏‪-‮]/g, "").trim().slice(0, 16);
+  const cleanName = (s) => String(s || "").replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, "").trim().slice(0, 16);
+  const cleanText = (s, n) => String(s || "").replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, " ").trim().slice(0, n);
   const cleanCode = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
   const validPid = (p) => typeof p === "string" && /^[a-z0-9]{8,32}$/.test(p);
+  const money = (n) => (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString("en-US");
+  const isBoard = () => S && S.mode === "board" && S.board;
   function randomCode() {
     const A = "ABCDEFGHJKMNPQRSTUVWXYZ";
     return Array.from(crypto.getRandomValues(new Uint8Array(4)), b => A[b % A.length]).join("");
   }
-  function shareUrl() {
-    return location.origin + location.pathname + "?room=" + encodeURIComponent(code);
-  }
+  function shareUrl() { return location.origin + location.pathname + "?room=" + encodeURIComponent(code); }
   function beep() {
     try {
       if (!audio) return;
@@ -279,9 +396,7 @@ details[open] summary::before { content: "− "; }
       o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.36);
     } catch {}
   }
-  async function keepAwake() {
-    try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch {}
-  }
+  async function keepAwake() { try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch {} }
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && entered) keepAwake(); });
 
   // ---------- landing ----------
@@ -289,15 +404,19 @@ details[open] summary::before { content: "− "; }
     mode = m;
     $("tabJoin").setAttribute("aria-selected", String(m === "join"));
     $("tabHost").setAttribute("aria-selected", String(m === "host"));
-    $("joinBtn").textContent = m === "host" ? "Open room" : "Join game";
+    $("tabTv").setAttribute("aria-selected", String(m === "tv"));
+    $("nameField").hidden = m === "tv";
+    $("joinBtn").textContent = m === "host" ? "Open room" : m === "tv" ? "Show the board here" : "Join game";
     $("codeHint").textContent = m === "host"
       ? "Keep this code or make up your own. You'll share it with everyone."
+      : m === "tv" ? "Open this on the TV or laptop everyone can see. It shows the board and scores, with no buzzer."
       : "Use the code your host gave you.";
     if (m === "host" && !cleanCode($("codeInput").value)) $("codeInput").value = randomCode();
     $("joinErr").textContent = "";
   }
   $("tabJoin").addEventListener("click", () => setMode("join"));
   $("tabHost").addEventListener("click", () => setMode("host"));
+  $("tabTv").addEventListener("click", () => setMode("tv"));
 
   $("nameInput").value = store.get("gnb.name") || "";
   const urlRoom = cleanCode(new URLSearchParams(location.search).get("room"));
@@ -313,7 +432,7 @@ details[open] summary::before { content: "− "; }
 
   $("joinForm").addEventListener("submit", (e) => {
     e.preventDefault();
-    const name = cleanName($("nameInput").value);
+    const name = mode === "tv" ? "TV" : cleanName($("nameInput").value);
     const c = cleanCode($("codeInput").value);
     if (!name) { $("joinErr").textContent = "Add your name so everyone knows who buzzed."; return; }
     if (c.length < 3) { $("joinErr").textContent = "Room codes need at least 3 letters or numbers."; return; }
@@ -321,15 +440,13 @@ details[open] summary::before { content: "− "; }
     $("joinErr").textContent = "";
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch {}
     myName = name; code = c;
-    store.set("gnb.name", name);
+    if (mode !== "tv") store.set("gnb.name", name);
     $("joinBtn").disabled = true;
     $("joinBtn").textContent = mode === "host" ? "Opening room…" : "Joining…";
     leaving = false;
-    if (mode === "host") startHost(); else startPlayer();
+    if (mode === "host") startHost(); else startClient(mode === "tv");
     clearTimeout(joinTimer);
-    joinTimer = setTimeout(() => {
-      if (!entered) landingError("Couldn't connect. Check your internet connection and try again.");
-    }, 15000);
+    joinTimer = setTimeout(() => { if (!entered) landingError("Couldn't connect. Check your internet connection and try again."); }, 15000);
   });
 
   function teardown() {
@@ -341,11 +458,18 @@ details[open] summary::before { content: "− "; }
     peer = null; hostConn = null;
   }
 
-  // ---------- host ----------
+  // ======================================================================
+  // HOST
+  // ======================================================================
   function loadSaved() {
-    try { const raw = store.get("gnb.room." + code); if (!raw) return null; const s = JSON.parse(raw); return s && typeof s === "object" && s.players ? s : null; } catch { return null; }
+    try {
+      const raw = store.get("gnb.room." + code); if (!raw) return null;
+      const s = JSON.parse(raw);
+      if (!s || typeof s !== "object" || !s.S || !s.S.players) return null;
+      return s;
+    } catch { return null; }
   }
-  function save() { store.set("gnb.room." + code, JSON.stringify(S)); }
+  function save() { store.set("gnb.room." + code, JSON.stringify({ S, G, finalSubs })); }
   function nextColor() {
     const used = new Set(Object.values(S.players).map(p => p.color));
     return PALETTE.find(c => !used.has(c)) || PALETTE[Object.keys(S.players).length % PALETTE.length];
@@ -357,8 +481,14 @@ details[open] summary::before { content: "− "; }
   }
   function startHost() {
     role = "host";
-    S = loadSaved() || { seq: 1, lockedBy: null, lockedOut: [], players: {} };
+    const saved = loadSaved();
+    S = saved ? saved.S : { seq: 1, lockedBy: null, lockedOut: [], players: {}, mode: "buzzer", board: null };
+    G = saved ? saved.G : null;
+    finalSubs = (saved && saved.finalSubs) || {};
+    S.hostPid = myPid;
     S.lockedBy = null; S.lockedOut = S.lockedOut || []; S.seq = (S.seq || 0) + 1;
+    if (S.mode === "board" && (!G || !S.board)) { S.mode = "buzzer"; S.board = null; }
+    if (isBoard() && S.board.cur && S.board.cur.phase === "locked") S.board.cur.phase = "open";
     addOrRename(myPid, myName);
     peer = new Peer(PREFIX + code, { debug: 0 });
     peer.on("open", () => { connected = true; enterGame(); changed(); });
@@ -368,7 +498,6 @@ details[open] summary::before { content: "− "; }
       conn.on("error", () => { conns.delete(conn.peer); changed(false); });
     });
     peer.on("disconnected", () => {
-      // Lost the signaling server; existing player connections keep working.
       if (!leaving && peer && !peer.destroyed) setTimeout(() => { try { peer.reconnect(); } catch {} }, 1500);
     });
     peer.on("error", (err) => {
@@ -384,22 +513,36 @@ details[open] summary::before { content: "− "; }
     if (!d || typeof d !== "object") return;
     if (d.t === "hello") {
       const pid = validPid(d.pid) ? d.pid : null;
+      if (!pid) return;
+      if (d.screen) { conns.set(conn.peer, { conn, pid, screen: true }); changed(false); return; }
       const name = cleanName(d.name);
-      if (!pid || !name) return;
-      conns.set(conn.peer, { conn, pid });
+      if (!name) return;
+      conns.set(conn.peer, { conn, pid, screen: false });
       addOrRename(pid, name);
       changed();
     } else if (d.t === "buzz") {
       const c = conns.get(conn.peer);
-      if (c) tryLock(c.pid, d.seq);
+      if (c && !c.screen) tryLock(c.pid, d.seq);
+    } else if (d.t === "final") {
+      const c = conns.get(conn.peer);
+      if (c && !c.screen) onFinalSubmit(c.pid, d);
     }
+  }
+  function buzzersOpen() {
+    if (!S) return false;
+    if (!isBoard()) return true;
+    const cur = S.board.cur;
+    return !!(cur && cur.phase === "open");
   }
   function tryLock(pid, seq) {
     if (!S || seq !== S.seq || S.lockedBy || S.lockedOut.includes(pid) || !S.players[pid]) return;
+    if (!buzzersOpen()) return;
+    if (isBoard() && pid === S.hostPid) return;
     S.lockedBy = pid;
+    if (isBoard()) S.board.cur.phase = "locked";
     changed();
   }
-  function onlinePids() { return [myPid, ...Array.from(conns.values(), c => c.pid)]; }
+  function onlinePids() { return [myPid, ...Array.from(conns.values()).filter(c => !c.screen).map(c => c.pid)]; }
   function changed(persist = true) {
     if (role !== "host" || !S) return;
     if (persist) save();
@@ -412,6 +555,10 @@ details[open] summary::before { content: "− "; }
     S.seq += 1; S.lockedBy = null;
     if (clearOut) S.lockedOut = [];
   }
+  // Players who can score in board mode (everyone but the host)
+  function contestants() { return Object.keys(S.players).filter(pid => !(isBoard() && pid === S.hostPid)); }
+
+  // ----- buzzer-only controls -----
   $("rightBtn").addEventListener("click", () => {
     if (!S?.lockedBy) return;
     const p = S.players[S.lockedBy]; if (p) p.score = (p.score || 0) + 1;
@@ -423,6 +570,302 @@ details[open] summary::before { content: "− "; }
     resetBuzzers(false); changed();
   });
   $("resetBtn").addEventListener("click", () => { if (S) { resetBuzzers(true); changed(); } });
+
+  // ----- board: loading -----
+  const PROXIES = [
+    (u) => u,
+    (u) => "https://corsproxy.io/?url=" + encodeURIComponent(u),
+    (u) => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u),
+  ];
+  async function fetchPage(url) {
+    let last = null;
+    for (const wrap of PROXIES) {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 12000);
+      try {
+        const r = await fetch(wrap(url), { signal: ctl.signal });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const txt = await r.text();
+        if (/clue|game_title|category_name|No game/i.test(txt)) return txt;
+        throw new Error("Unexpected page");
+      } catch (e) { last = e; }
+      finally { clearTimeout(timer); }
+    }
+    throw last || new Error("fetch failed");
+  }
+  const textOf = (el) => (el ? el.textContent.replace(/\s+/g, " ").trim() : "");
+  function htmlToText(s) { return textOf(new DOMParser().parseFromString("<p>" + s + "</p>", "text/html").body); }
+  function answerFor(doc, id, clueEl) {
+    const r = doc.getElementById(id + "_r");
+    if (r) { const em = r.querySelector("em.correct_response") || r.querySelector("em"); const a = textOf(em); if (a) return a; }
+    // Older page layout keeps the response inside an onmouseover attribute
+    const scope = clueEl ? (clueEl.closest("td.clue") || clueEl.closest("table") || doc) : doc;
+    for (const n of scope.querySelectorAll("[onmouseover]")) {
+      const s = n.getAttribute("onmouseover") || "";
+      if (!s.includes(id)) continue;
+      const m = s.replace(/\\(['"])/g, "$1").match(/correct_response[^>]*>([\s\S]*?)<\/em>/i);
+      if (m) return htmlToText(m[1]);
+    }
+    return "";
+  }
+  function parseRound(doc, rootId, prefix, step) {
+    const root = doc.getElementById(rootId);
+    if (!root) return null;
+    const cats = Array.from(root.querySelectorAll("td.category_name")).slice(0, 6).map(textOf);
+    if (cats.length < 6) return null;
+    const rows = [];
+    let found = 0;
+    for (let r = 1; r <= 5; r++) {
+      const row = [];
+      for (let c = 1; c <= 6; c++) {
+        const id = "clue_" + prefix + "_" + c + "_" + r;
+        const el = doc.getElementById(id);
+        const q = textOf(el);
+        if (!el || !q) { row.push(null); continue; }
+        const td = el.closest("td.clue");
+        const dd = !!(td && td.querySelector(".clue_value_daily_double"));
+        let v = 0;
+        const vEl = td && td.querySelector(".clue_value");
+        if (vEl) v = parseInt(vEl.textContent.replace(/[^0-9]/g, ""), 10) || 0;
+        row.push({ q, a: answerFor(doc, id, el) || "(answer not recorded)", dd, v });
+        found++;
+      }
+      // Board value for the row: the most common non-bonus value, else the standard step
+      const counts = {};
+      for (const cell of row) if (cell && !cell.dd && cell.v) counts[cell.v] = (counts[cell.v] || 0) + 1;
+      const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+      const rowVal = best ? Number(best[0]) : r * step;
+      for (const cell of row) if (cell) cell.v = rowVal;
+      rows.push({ v: rowVal, cells: row });
+    }
+    if (found < 15) return null;
+    return { cats, rows: rows.map(r => r.cells), values: rows.map(r => r.v) };
+  }
+  function parseGame(html) {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const J = parseRound(doc, "jeopardy_round", "J", 200);
+    if (!J) return null;
+    const DJ = parseRound(doc, "double_jeopardy_round", "DJ", 400);
+    let FJ = null;
+    const fjRoot = doc.getElementById("final_jeopardy_round");
+    const fjEl = doc.getElementById("clue_FJ");
+    if (fjRoot && fjEl && textOf(fjEl)) {
+      FJ = { cat: textOf(fjRoot.querySelector("td.category_name")) || "Final", q: textOf(fjEl), a: answerFor(doc, "clue_FJ", fjEl) || "(answer not recorded)" };
+    }
+    const title = textOf(doc.querySelector("#game_title")) || "J-Archive game";
+    return { title, rounds: { J, DJ }, FJ };
+  }
+  async function loadFromArchive(gameId) {
+    const url = "https://j-archive.com/showgame.php?game_id=" + gameId;
+    const html = await fetchPage(url);
+    const game = parseGame(html);
+    if (!game) throw new Error("not-a-game");
+    game.source = url;
+    return game;
+  }
+  async function loadAndStart(kind, val) {
+    const st = $("loadStatus");
+    const btns = ["loadRandomBtn", "loadSampleBtn", "loadIdBtn"].map($);
+    btns.forEach(b => (b.disabled = true));
+    try {
+      let game = null;
+      if (kind === "sample") game = sampleGame();
+      else if (kind === "id") {
+        st.textContent = "Loading game " + val + " from J-Archive…";
+        game = await loadFromArchive(val);
+      } else {
+        for (let attempt = 1; attempt <= 5 && !game; attempt++) {
+          const id = 3000 + Math.floor(Math.random() * 6000);
+          st.textContent = "Finding a random game (try " + attempt + ")…";
+          try { game = await loadFromArchive(id); } catch (e) { if (attempt === 5) throw e; }
+        }
+      }
+      startBoard(game);
+      st.textContent = "Loaded: " + game.title + ". Scores start at $0.";
+      $("loadDetails").open = false;
+    } catch (e) {
+      st.textContent = e && e.message === "not-a-game"
+        ? "That page didn't have a full board. Try a different game."
+        : "Couldn't reach J-Archive from this device. Check your connection, or play the sample game.";
+    } finally {
+      btns.forEach(b => (b.disabled = false));
+    }
+  }
+  $("loadRandomBtn").addEventListener("click", () => loadAndStart("random"));
+  $("loadSampleBtn").addEventListener("click", () => loadAndStart("sample"));
+  $("loadIdBtn").addEventListener("click", () => {
+    const raw = $("gameIdInput").value.trim();
+    const m = raw.match(/game_id=(\d+)/) || raw.match(/^(\d{1,6})$/);
+    if (!m) { $("loadStatus").textContent = "Paste a J-Archive game link (it has game_id= in it) or just the number."; return; }
+    loadAndStart("id", m[1]);
+  });
+  $("endBoardBtn").addEventListener("click", () => {
+    S.mode = "buzzer"; S.board = null; G = null; finalSubs = {};
+    resetBuzzers(true); changed(); toast("Back to buzzer only. Scores kept.");
+  });
+
+  // ----- board: game flow -----
+  function publicRound(key) {
+    const R = G.rounds[key];
+    return {
+      cats: R.cats.slice(),
+      values: R.values.slice(),
+      used: R.rows.map(row => row.map(cell => !cell)),
+    };
+  }
+  function lowestScorer() {
+    const ids = contestants();
+    if (!ids.length) return null;
+    return ids.sort((a, b) => (S.players[a].score || 0) - (S.players[b].score || 0))[0];
+  }
+  function startBoard(game) {
+    G = game; finalSubs = {};
+    for (const p of Object.values(S.players)) p.score = 0;
+    S.mode = "board";
+    S.board = { title: game.title, round: "J", ...publicRound("J"), control: null, cur: null, fj: null, hasDJ: !!game.rounds.DJ, hasFJ: !!game.FJ };
+    resetBuzzers(true);
+    changed();
+  }
+  function setRound(key) {
+    const b = S.board;
+    b.round = key; b.cur = null;
+    if (key === "FJ") { b.cats = []; b.values = []; b.used = []; startFinal(); return; }
+    Object.assign(b, publicRound(key));
+    if (key === "DJ") b.control = lowestScorer();
+    resetBuzzers(true);
+    changed();
+  }
+  function nextRound() {
+    const b = S.board;
+    if (b.round === "J" && G.rounds.DJ) setRound("DJ");
+    else if ((b.round === "J" || b.round === "DJ") && G.FJ) setRound("FJ");
+    else { b.round = "done"; b.cur = null; changed(); }
+  }
+  $("nextRoundBtn").addEventListener("click", () => {
+    if (!isBoard()) return;
+    if (S.board.cur && S.board.cur.phase !== "revealed") { toast("Finish the current clue first."); return; }
+    nextRound();
+  });
+  function pickClue(c, r) {
+    const b = S.board;
+    if (!b || b.cur || b.round === "FJ" || b.round === "done") return;
+    if (b.used[r][c]) return;
+    const cell = G.rounds[b.round].rows[r][c];
+    if (!cell) return;
+    showHostAnswer = false;
+    b.cur = { c, r, cat: b.cats[c], value: cell.v, dd: cell.dd, phase: cell.dd ? "wager" : "reading", text: cell.dd ? "" : cell.q, answer: null, player: null, wager: null };
+    resetBuzzers(true);
+    changed();
+  }
+  function curCell() { const b = S.board; return G.rounds[b.round].rows[b.cur.r][b.cur.c]; }
+  function finishClue() {
+    const b = S.board;
+    b.cur.phase = "revealed";
+    b.cur.text = curCell().q;
+    b.cur.answer = curCell().a;
+    b.used[b.cur.r][b.cur.c] = true;
+    S.lockedBy = null;
+    S.seq += 1;
+  }
+  function deduct() { return $("deductToggle").checked; }
+  function openBuzzers() {
+    const cur = S.board.cur;
+    if (!cur || cur.dd) return;
+    cur.phase = "open";
+    resetBuzzers(false);
+    changed();
+  }
+  function ruleCorrect() {
+    const b = S.board, cur = b.cur;
+    if (!cur) return;
+    const pid = cur.dd ? cur.player : S.lockedBy;
+    if (!pid || !S.players[pid]) return;
+    S.players[pid].score = (S.players[pid].score || 0) + (cur.dd ? cur.wager : cur.value);
+    b.control = pid;
+    finishClue();
+    changed();
+  }
+  function ruleWrong() {
+    const b = S.board, cur = b.cur;
+    if (!cur) return;
+    const pid = cur.dd ? cur.player : S.lockedBy;
+    if (!pid || !S.players[pid]) return;
+    if (deduct() || cur.dd) S.players[pid].score = (S.players[pid].score || 0) - (cur.dd ? cur.wager : cur.value);
+    if (cur.dd) { finishClue(); changed(); return; }
+    if (!S.lockedOut.includes(pid)) S.lockedOut.push(pid);
+    const left = contestants().filter(p => !S.lockedOut.includes(p) && online.includes(p));
+    if (!left.length) { finishClue(); changed(); return; }
+    cur.phase = "open";
+    resetBuzzers(false);
+    changed();
+  }
+  function revealNoOne() { if (S.board.cur) { finishClue(); changed(); } }
+  function backToBoard() {
+    const b = S.board;
+    b.cur = null;
+    resetBuzzers(true);
+    const left = b.used.some(row => row.some(u => !u));
+    changed();
+    if (!left) toast("That's the whole board. Tap Next round when you're ready.");
+  }
+  function maxWager() {
+    const b = S.board, pid = $("ddPlayer").value;
+    const top = Math.max(...b.values, 0);
+    return Math.max(pid && S.players[pid] ? (S.players[pid].score || 0) : 0, top);
+  }
+  $("ddGo").addEventListener("click", () => {
+    const cur = S.board?.cur;
+    if (!cur || !cur.dd || cur.phase !== "wager") return;
+    const pid = $("ddPlayer").value;
+    if (!pid || !S.players[pid]) { toast("Pick who's answering."); return; }
+    const w = parseInt($("ddWager").value, 10);
+    const max = maxWager();
+    if (!Number.isFinite(w) || w < 5 || w > max) { toast("Wager has to be between $5 and " + money(max) + "."); return; }
+    cur.player = pid; cur.wager = w; cur.phase = "dd"; cur.text = curCell().q;
+    changed();
+  });
+  $("hcShowAnswer").addEventListener("click", () => { showHostAnswer = !showHostAnswer; render(); });
+
+  // ----- final round -----
+  function startFinal() {
+    const b = S.board;
+    finalSubs = {};
+    const eligible = contestants().filter(pid => (S.players[pid].score || 0) > 0);
+    b.fj = { cat: G.FJ.cat, phase: "wager", clue: null, answer: null, eligible, wagered: [], answered: [], results: {} };
+    resetBuzzers(true);
+    changed();
+  }
+  function onFinalSubmit(pid, d) {
+    const b = S.board;
+    if (!isBoard() || b.round !== "FJ" || !b.fj || !b.fj.eligible.includes(pid)) return;
+    const fj = b.fj;
+    finalSubs[pid] = finalSubs[pid] || {};
+    if (fj.phase === "wager" && d.wager !== undefined) {
+      const max = Math.max(0, S.players[pid].score || 0);
+      const w = Math.max(0, Math.min(max, parseInt(d.wager, 10) || 0));
+      finalSubs[pid].wager = w;
+      if (!fj.wagered.includes(pid)) fj.wagered.push(pid);
+      changed();
+    } else if (fj.phase === "clue" && d.response !== undefined) {
+      finalSubs[pid].response = cleanText(d.response, 120);
+      if (!fj.answered.includes(pid)) fj.answered.push(pid);
+      changed();
+    }
+  }
+  function finalShowClue() { const fj = S.board.fj; fj.phase = "clue"; fj.clue = G.FJ.q; changed(); }
+  function finalReveal() { const fj = S.board.fj; fj.phase = "judge"; fj.answer = G.FJ.a; changed(); }
+  function finalJudge(pid, right) {
+    const fj = S.board.fj;
+    if (fj.results[pid]) return;
+    const sub = finalSubs[pid] || {};
+    const w = sub.wager || 0;
+    S.players[pid].score = (S.players[pid].score || 0) + (right ? w : -w);
+    fj.results[pid] = { wager: w, response: sub.response || "(no answer)", right };
+    if (fj.eligible.every(p => fj.results[p])) fj.phase = "done";
+    changed();
+  }
+
+  // ----- edit scores -----
   let confirmNew = false;
   $("newGameBtn").addEventListener("click", () => {
     if (!S) return;
@@ -442,7 +885,8 @@ details[open] summary::before { content: "− "; }
     if (pid === myPid) return;
     delete S.players[pid];
     S.lockedOut = S.lockedOut.filter(x => x !== pid);
-    if (S.lockedBy === pid) resetBuzzers(false);
+    if (S.lockedBy === pid) { S.lockedBy = null; if (isBoard() && S.board.cur) S.board.cur.phase = "open"; resetBuzzers(false); }
+    if (isBoard() && S.board.control === pid) S.board.control = null;
     changed();
   }
   $("copyBtn").addEventListener("click", async () => {
@@ -455,9 +899,11 @@ details[open] summary::before { content: "− "; }
     }
   });
 
-  // ---------- player ----------
-  function startPlayer() {
-    role = "player";
+  // ======================================================================
+  // PLAYERS AND TV
+  // ======================================================================
+  function startClient(isTv) {
+    role = isTv ? "tv" : "player";
     S = null;
     peer = new Peer({ debug: 0 });
     peer.on("open", connectToHost);
@@ -470,9 +916,7 @@ details[open] summary::before { content: "− "; }
         else scheduleReconnect();
       } else if (!entered) {
         landingError("Couldn't connect (" + err.type + "). Try again in a moment.");
-      } else {
-        scheduleReconnect();
-      }
+      } else scheduleReconnect();
     });
   }
   function connectToHost() {
@@ -481,7 +925,7 @@ details[open] summary::before { content: "− "; }
     const conn = peer.connect(PREFIX + code, { reliable: true });
     hostConn = conn;
     conn.on("open", () => {
-      conn.send({ t: "hello", pid: myPid, name: myName });
+      conn.send({ t: "hello", pid: myPid, name: myName, screen: role === "tv" });
       connected = true;
       if (!entered) enterGame();
       render();
@@ -512,11 +956,10 @@ details[open] summary::before { content: "− "; }
     $("join").hidden = true; $("game").hidden = false;
     $("roomLabel").textContent = code;
     $("desk").hidden = role !== "host";
+    $("stage").hidden = role === "tv";
+    $("tv").hidden = role !== "tv";
     $("leaveBtn").textContent = role === "host" ? "Close room" : "Leave room";
-    if (role === "host") {
-      $("shareCode").textContent = code;
-      $("shareLink").textContent = shareUrl();
-    }
+    if (role === "host") { $("shareCode").textContent = code; $("shareLink").textContent = shareUrl(); }
     history.replaceState(null, "", "?room=" + encodeURIComponent(code));
     keepAwake();
     render();
@@ -526,14 +969,14 @@ details[open] summary::before { content: "− "; }
   $("leaveBtn").addEventListener("click", async () => {
     if (role === "host" && !confirmLeave) {
       confirmLeave = true; $("leaveBtn").textContent = "Tap again to close for everyone";
-      setTimeout(() => { confirmLeave = false; if (entered) $("leaveBtn").textContent = "Close room"; }, 4000);
+      setTimeout(() => { confirmLeave = false; if (entered && role === "host") $("leaveBtn").textContent = "Close room"; }, 4000);
       return;
     }
     confirmLeave = false;
     leaving = true;
     teardown();
     try { await wakeLock?.release(); } catch {}
-    entered = false; connected = false; S = null; role = null; myBuzzSeq = -1; lastLocked = null;
+    entered = false; connected = false; S = null; G = null; role = null; myBuzzSeq = -1; lastLocked = null;
     $("game").hidden = true; $("join").hidden = false;
     $("joinBtn").disabled = false; setMode(mode);
   });
@@ -543,12 +986,16 @@ details[open] summary::before { content: "− "; }
     if (S.lockedBy === myPid) return "won";
     if ((S.lockedOut || []).includes(myPid)) return "out";
     if (S.lockedBy) return "locked";
-    if (myBuzzSeq === S.seq) return "sent";
     if (!S.players || !S.players[myPid]) return "wait";
+    if (isBoard()) {
+      const cur = S.board.cur;
+      if (!cur || cur.phase !== "open") return "closed";
+    }
+    if (myBuzzSeq === S.seq) return "sent";
     return "ready";
   }
   function buzz() {
-    if (buzzState() !== "ready") return;
+    if (role === "tv" || buzzState() !== "ready") return;
     myBuzzSeq = S.seq;
     try { navigator.vibrate?.(60); } catch {}
     if (role === "host") tryLock(myPid, S.seq);
@@ -557,92 +1004,333 @@ details[open] summary::before { content: "− "; }
   $("buzzer").addEventListener("pointerdown", (e) => { e.preventDefault(); buzz(); });
   $("buzzer").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); buzz(); } });
   document.addEventListener("keydown", (e) => {
-    if (e.code === "Space" && entered && !["INPUT", "BUTTON", "SUMMARY"].includes(document.activeElement?.tagName)) { e.preventDefault(); buzz(); }
+    if (e.code === "Space" && entered && !["INPUT", "BUTTON", "SUMMARY", "SELECT"].includes(document.activeElement?.tagName)) { e.preventDefault(); buzz(); }
   });
 
-  function render() {
-    if (!entered) return;
-    const players = S ? Object.entries(S.players || {}).sort((a, b) => (a[1].joined || 0) - (b[1].joined || 0)) : [];
-    const onlineSet = new Set(online);
+  // Final round form (players)
+  $("finalForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const fj = S?.board?.fj;
+    if (!fj || role !== "player") return;
+    const val = $("finalInput").value;
+    if (fj.phase === "wager") {
+      const max = Math.max(0, S.players[myPid]?.score || 0);
+      const w = parseInt(val, 10);
+      if (!Number.isFinite(w) || w < 0 || w > max) { $("finalNote").textContent = "Pick a number from $0 to " + money(max) + "."; return; }
+      try { hostConn.send({ t: "final", wager: w }); } catch {}
+      myFinal.wagerSent = true;
+      $("finalNote").textContent = "Wager locked: " + money(w);
+    } else if (fj.phase === "clue") {
+      const resp = cleanText(val, 120);
+      if (!resp) { $("finalNote").textContent = "Type your answer first."; return; }
+      try { hostConn.send({ t: "final", response: resp }); } catch {}
+      myFinal.responseSent = true;
+      $("finalNote").textContent = "Answer locked in.";
+    }
+    $("finalInput").value = "";
+    render();
+  });
 
-    const board = $("board"); board.replaceChildren();
-    if (!players.length) board.append(h("div", { class: "board-empty", text: "Scores show up here once you're connected." }));
+  // ======================================================================
+  // RENDER
+  // ======================================================================
+  function playerList() {
+    if (!S) return [];
+    return Object.entries(S.players || {})
+      .filter(([pid]) => !(isBoard() && pid === S.hostPid))
+      .sort((a, b) => (a[1].joined || 0) - (b[1].joined || 0));
+  }
+  function renderStrip(players, onlineSet) {
+    const strip = $("strip"); strip.replaceChildren();
+    if (!players.length) strip.append(h("div", { class: "strip-empty", text: connected ? "Players show up here as they join." : "Scores show up here once you're connected." }));
     for (const [pid, p] of players) {
-      board.append(h("div", {
+      const name = h("span", { class: "chip-name", text: p.name || "Player" });
+      if (isBoard() && S.board.control === pid) name.append(h("span", { class: "ctl", text: "●" , title: "Picks next" }));
+      const score = p.score || 0;
+      strip.append(h("div", {
         class: "chip" + (S.lockedBy === pid ? " is-up" : "") + (pid === myPid ? " is-me" : "") + (onlineSet.has(pid) ? "" : " is-away"),
         style: { "--c": safeColor(p.color) },
-      }, [
-        h("span", { class: "chip-name", text: p.name || "Player" }),
-        h("span", { class: "chip-score", text: String(p.score || 0) }),
-      ]));
+      }, [name, h("span", { class: "chip-score" + (score < 0 ? " neg" : ""), text: isBoard() ? money(score) : String(score) })]));
     }
+  }
+  function render() {
+    if (!entered) return;
+    const players = playerList();
+    const onlineSet = new Set(online);
+    renderStrip(players, onlineSet);
+    $("connDot").classList.toggle("on", connected);
 
+    if (S && S.lockedBy && S.lockedBy !== lastLocked) beep();
+    lastLocked = S ? S.lockedBy : null;
+
+    if (role === "tv") { renderTv(); $("hostState").textContent = connected ? "TV screen" : "Lost the host, retrying"; return; }
+    renderStage();
+    const others = Math.max(0, onlineSet.size - 1);
+    $("hostState").textContent = role === "host"
+      ? "You're hosting · " + others + (others === 1 ? " player" : " players") + " connected"
+      : (connected ? "Connected to host" : "Lost the host, retrying");
+    if (role === "host" && S) renderDesk(players, onlineSet);
+  }
+
+  function renderStage() {
     const me = S?.players?.[myPid];
     const myColor = me ? safeColor(me.color) : "#3A3F5E";
     const st = buzzState();
+    const board = isBoard();
+    const hostInBoard = board && role === "host";
+    const cur = board ? S.board.cur : null;
+    const fj = board && S.board.round === "FJ" ? S.board.fj : null;
+
     const bz = $("buzzer");
+    bz.hidden = hostInBoard || !!fj || (board && S.board.round === "done");
     bz.dataset.state = st;
     bz.style.setProperty("--c", myColor);
     bz.style.setProperty("--ink", inkFor(myColor));
     bz.disabled = st !== "ready";
     bz.setAttribute("aria-label", st === "ready" ? "Buzz in" : "Buzzer locked");
 
+    // Clue card for players (host has its own panel)
+    const card = $("clueCard");
+    card.hidden = !(board && !hostInBoard && ((cur && cur.text) || fj));
+    $("clueAnswer").hidden = true;
+    if (!card.hidden) {
+      if (fj) {
+        $("clueMeta").textContent = "Final round · " + fj.cat;
+        $("clueText").textContent = fj.clue || "Clue coming after wagers.";
+        if (fj.answer) { $("clueAnswer").hidden = false; $("clueAnswer").textContent = "Answer: " + fj.answer; }
+      } else {
+        $("clueMeta").textContent = cur.cat + " · " + (cur.dd ? "Double Down" : money(cur.value));
+        $("clueText").textContent = cur.text;
+        if (cur.answer) { $("clueAnswer").hidden = false; $("clueAnswer").textContent = "Answer: " + cur.answer; }
+      }
+    }
+
+    renderFinalForm(fj);
+
     const kicker = $("kicker"), head = $("headline"), sub = $("buzzerSub");
     head.style.color = "";
-    if (!connected) {
-      kicker.textContent = "Room " + code;
-      head.textContent = "Reconnecting…";
-      sub.textContent = "";
-    } else if (!S) {
-      kicker.textContent = "Room " + code;
-      head.textContent = "Joining…";
-      sub.textContent = "";
-    } else if (S.lockedBy) {
+    sub.textContent = "";
+    if (!connected) { kicker.textContent = "Room " + code; head.textContent = "Reconnecting…"; return; }
+    if (!S) { kicker.textContent = "Room " + code; head.textContent = "Joining…"; return; }
+
+    if (fj) {
+      kicker.textContent = "Final round";
+      if (hostInBoard) head.textContent = { wager: "Taking wagers", clue: "Writing answers", judge: "Judging", done: "Final scores" }[fj.phase] || "";
+      else if (fj.phase === "done") head.textContent = "Final scores";
+      else if (!fj.eligible.includes(myPid)) head.textContent = "Watching this one";
+      else head.textContent = fj.phase === "wager" ? "Make your wager" : fj.phase === "clue" ? "Write your answer" : "Judging";
+      return;
+    }
+    if (board && S.board.round === "done") { kicker.textContent = "Game over"; head.textContent = "Thanks for playing"; return; }
+
+    if (S.lockedBy) {
       const w = S.players[S.lockedBy];
       kicker.textContent = S.lockedBy === myPid ? "You buzzed first" : "Buzzed in first";
       head.textContent = w?.name || "Someone";
       head.style.color = safeColor(w?.color);
       sub.textContent = st === "won" ? "YOU'RE UP" : "LOCKED";
-    } else if (st === "sent") {
-      kicker.textContent = "Buzz sent";
-      head.textContent = "Checking…";
-      sub.textContent = "LOCKED";
-    } else if (st === "out") {
-      kicker.textContent = "You already took a shot";
-      head.textContent = "Sit tight";
-      sub.textContent = "LOCKED OUT";
-    } else if (st === "wait") {
-      kicker.textContent = "Room " + code;
-      head.textContent = "Hold on…";
-      sub.textContent = "";
-    } else {
-      kicker.textContent = (S.lockedOut || []).length ? "Others can steal" : "Buzzers open";
-      head.textContent = "Ready";
-      sub.textContent = me?.name || "";
+      return;
     }
+    if (board) {
+      const ctl = S.board.control ? S.players[S.board.control] : null;
+      if (!cur) {
+        kicker.textContent = ROUND_NAMES[S.board.round] || "";
+        head.textContent = ctl ? (S.board.control === myPid ? "You pick next" : ctl.name + " picks") : "Pick a clue";
+        if (ctl) head.style.color = safeColor(ctl.color);
+        sub.textContent = "WAIT";
+      } else if (cur.dd) {
+        const p = cur.player ? S.players[cur.player] : null;
+        kicker.textContent = "Double Down";
+        head.textContent = cur.phase === "wager" ? "Wager time" : (p ? p.name + " answers" : "Answering");
+        sub.textContent = "NO BUZZING";
+      } else if (cur.phase === "reading") {
+        kicker.textContent = "Listen to the clue"; head.textContent = "Wait for it…"; sub.textContent = "NOT YET";
+      } else if (cur.phase === "revealed") {
+        kicker.textContent = "Answer"; head.textContent = "Back to the board"; sub.textContent = "WAIT";
+      } else if (st === "out") {
+        kicker.textContent = "You already took a shot"; head.textContent = "Sit tight"; sub.textContent = "LOCKED OUT";
+      } else if (st === "sent") {
+        kicker.textContent = "Buzz sent"; head.textContent = "Checking…"; sub.textContent = "LOCKED";
+      } else {
+        kicker.textContent = S.lockedOut.length ? "Others can steal" : "Buzzers open";
+        head.textContent = hostInBoard ? "Waiting for a buzz" : "Go!";
+        sub.textContent = me?.name || "";
+      }
+      return;
+    }
+    if (st === "sent") { kicker.textContent = "Buzz sent"; head.textContent = "Checking…"; sub.textContent = "LOCKED"; }
+    else if (st === "out") { kicker.textContent = "You already took a shot"; head.textContent = "Sit tight"; sub.textContent = "LOCKED OUT"; }
+    else if (st === "wait") { kicker.textContent = "Room " + code; head.textContent = "Hold on…"; }
+    else { kicker.textContent = S.lockedOut.length ? "Others can steal" : "Buzzers open"; head.textContent = "Ready"; sub.textContent = me?.name || ""; }
+  }
 
-    if (S && S.lockedBy && S.lockedBy !== lastLocked) beep();
-    lastLocked = S ? S.lockedBy : null;
+  function renderFinalForm(fj) {
+    const form = $("finalForm");
+    const eligible = fj && role === "player" && fj.eligible.includes(myPid);
+    const key = fj ? fj.cat + "|" + fj.phase : "";
+    if (key !== myFinal.fjKey) { myFinal.fjKey = key; $("finalNote").textContent = ""; }
+    const wagered = fj && fj.wagered.includes(myPid);
+    const answered = fj && fj.answered.includes(myPid);
+    form.hidden = !(eligible && ((fj.phase === "wager" && !wagered) || (fj.phase === "clue" && !answered)));
+    if (form.hidden) {
+      if (eligible && fj.phase === "wager" && wagered) $("finalNote").textContent = "Wager locked. Waiting on everyone else.";
+      return;
+    }
+    const inp = $("finalInput");
+    if (fj.phase === "wager") {
+      const max = Math.max(0, S.players[myPid]?.score || 0);
+      $("finalLabel").textContent = "Category: " + fj.cat + " · wager up to " + money(max);
+      inp.type = "number"; inp.inputMode = "numeric"; inp.placeholder = "Your wager"; inp.setAttribute("aria-label", "Your wager");
+    } else {
+      $("finalLabel").textContent = "Your answer";
+      inp.type = "text"; inp.inputMode = "text"; inp.placeholder = "Who or what is…"; inp.setAttribute("aria-label", "Your answer");
+      inp.maxLength = 120;
+    }
+  }
 
-    $("connDot").classList.toggle("on", connected);
-    const others = Math.max(0, onlineSet.size - 1);
-    $("hostState").textContent = role === "host"
-      ? "You're hosting · " + others + (others === 1 ? " player" : " players") + " connected"
-      : (connected ? "Connected to host" : "Lost the host, retrying");
-
-    if (role === "host" && S) {
+  // ---------- host desk ----------
+  function renderDesk(players, onlineSet) {
+    const board = isBoard();
+    $("buzzerDesk").hidden = board;
+    $("boardDesk").hidden = !board;
+    $("endBoardBtn").hidden = !board;
+    $("loadSummary").textContent = board ? "Load a different board" : "Play a trivia board";
+    if (!board) {
       $("rightBtn").disabled = !S.lockedBy;
       $("wrongBtn").disabled = !S.lockedBy;
       const w = S.lockedBy ? S.players[S.lockedBy] : null;
       $("deskNote").textContent = w ? "Ruling on " + (w.name || "player") : (S.lockedOut.length ? S.lockedOut.length + " locked out" : "No one buzzed yet");
-      renderEditList(players, onlineSet);
+    } else {
+      renderBoardDesk();
+    }
+    renderEditList(players, onlineSet);
+  }
+
+  function gridEl(b, interactive) {
+    const g = h("div", { class: "grid" });
+    for (const cat of b.cats) g.append(h("div", { class: "cat", text: cat }));
+    for (let r = 0; r < b.values.length; r++) {
+      for (let c = 0; c < b.cats.length; c++) {
+        const used = b.used[r][c];
+        const cell = h("button", {
+          class: "cell" + (used ? " used" : "") + (interactive ? " picking" : ""),
+          type: "button",
+          text: used ? "" : money(b.values[r]),
+          "aria-label": used ? "Already played" : b.cats[c] + " for " + money(b.values[r]),
+          disabled: !interactive || used || !!b.cur,
+        });
+        if (interactive && !used) cell.addEventListener("click", () => pickClue(c, r));
+        g.append(cell);
+      }
+    }
+    return g;
+  }
+
+  function renderBoardDesk() {
+    const b = S.board;
+    $("hostRoundLabel").textContent = (ROUND_NAMES[b.round] || "Game over") + " · " + b.title;
+    const ctl = b.control ? S.players[b.control] : null;
+    $("hostControlNote").textContent = ctl ? ctl.name + " picks next" : "";
+    const grid = $("hostGrid");
+    grid.replaceWith(Object.assign(gridEl(b, true), { id: "hostGrid" }));
+    $("hostGrid").hidden = b.round === "FJ" || b.round === "done" || !!b.cur;
+    $("nextRoundBtn").textContent = b.round === "J" && G.rounds.DJ ? "Go to round 2" : (b.round === "J" || b.round === "DJ") && G.FJ ? "Go to final round" : "End game";
+    $("nextRoundBtn").hidden = b.round === "FJ" || b.round === "done";
+
+    const panel = $("hostCluePanel");
+    panel.hidden = !b.cur;
+    const cur = b.cur;
+    if (cur) {
+      const cell = curCell();
+      $("hcMeta").textContent = cur.cat + " · " + (cur.dd ? "Double Down" : money(cur.value));
+      $("hcText").textContent = cell.q;
+      $("hcAnswer").textContent = "Answer: " + cell.a;
+      $("hcAnswer").hidden = !(showHostAnswer || cur.phase === "revealed");
+      $("hcShowAnswer").hidden = cur.phase === "revealed";
+      $("hcShowAnswer").textContent = showHostAnswer ? "Hide the answer" : "Show me the answer";
+
+      const ddRow = $("ddRow");
+      ddRow.hidden = !(cur.dd && cur.phase === "wager");
+      if (!ddRow.hidden) {
+        const sel = $("ddPlayer");
+        const prev = sel.value || b.control || "";
+        sel.replaceChildren(h("option", { value: "", text: "Who found it?" }));
+        for (const pid of contestants()) sel.append(h("option", { value: pid, text: S.players[pid].name }));
+        sel.value = S.players[prev] ? prev : "";
+        $("ddWager").placeholder = "Wager (max " + money(maxWager()) + ")";
+      }
+
+      const acts = $("clueActions"); acts.replaceChildren();
+      const add = (label, cls, fn, wide) => acts.append(h("button", { class: "btn " + cls + (wide ? " btn-wide" : ""), type: "button", text: label, onclick: fn }));
+      const who = cur.dd ? (cur.player && S.players[cur.player]) : (S.lockedBy && S.players[S.lockedBy]);
+      if (cur.phase === "reading") add("Open buzzers", "btn-gold", openBuzzers, true);
+      if (cur.phase === "open") { add("Nobody got it · show answer", "", revealNoOne, true); }
+      if (cur.phase === "locked" || cur.phase === "dd") {
+        const val = cur.dd ? cur.wager : cur.value;
+        add("Correct +" + money(val), "btn-ok", ruleCorrect);
+        add("Wrong" + (cur.dd || deduct() ? " −" + money(val) : ""), "btn-bad", ruleWrong);
+        add("Nobody got it · show answer", "", revealNoOne, true);
+      }
+      if (cur.phase === "revealed") add("Back to the board", "btn-gold", backToBoard, true);
+      $("deskNote").textContent = who ? "Ruling on " + who.name : cur.phase === "reading" ? "Read it out, then open buzzers" : "";
+    } else {
+      $("deskNote").textContent = b.round === "FJ" ? "" : b.round === "done" ? "Game over" : "Tap a clue";
+    }
+
+    renderFinalDesk();
+  }
+
+  function renderFinalDesk() {
+    const b = S.board, fj = b.fj;
+    const panel = $("hostFinalPanel");
+    panel.hidden = !(b.round === "FJ" && fj);
+    panel.replaceChildren();
+    if (panel.hidden) return;
+    panel.append(h("div", { class: "clue-card", style: { "max-width": "none" } }, [
+      h("div", { class: "clue-meta", text: "Final round · " + fj.cat }),
+      h("div", { class: "clue-text", text: G.FJ.q }),
+      (fj.phase === "judge" || fj.phase === "done") ? h("div", { class: "clue-answer", text: "Answer: " + G.FJ.a }) : null,
+    ]));
+    if (!fj.eligible.length) {
+      panel.append(h("div", { class: "desk-note", text: "Nobody has more than $0, so nobody can play the final round." }));
+    }
+    const names = (ids) => ids.map(p => S.players[p]?.name || "?").join(", ") || "nobody yet";
+    if (fj.phase === "wager") {
+      panel.append(h("div", { class: "desk-note", text: "Wagers in from: " + names(fj.wagered) + " (" + fj.wagered.length + " of " + fj.eligible.length + ")" }));
+      panel.append(h("button", { class: "btn btn-gold", type: "button", text: "Show the clue", onclick: finalShowClue }));
+    } else if (fj.phase === "clue") {
+      panel.append(h("div", { class: "desk-note", text: "Answers in from: " + names(fj.answered) + " (" + fj.answered.length + " of " + fj.eligible.length + ")" }));
+      panel.append(h("button", { class: "btn btn-gold", type: "button", text: "Reveal and judge", onclick: finalReveal }));
+    } else {
+      for (const pid of fj.eligible) {
+        const p = S.players[pid]; if (!p) continue;
+        const sub = finalSubs[pid] || {};
+        const res = fj.results[pid];
+        const row = h("div", { class: "judge-row" }, [
+          h("span", { class: "edit-swatch", style: { "--c": safeColor(p.color) } }),
+          h("div", {}, [
+            h("div", { class: "who", text: p.name + " · wagered " + money(sub.wager || 0) }),
+            h("div", { class: "said", text: sub.response || "(no answer)" }),
+          ]),
+        ]);
+        if (res) row.append(h("span", { class: "desk-note", text: res.right ? "Right" : "Wrong" }), h("span"));
+        else row.append(
+          h("button", { class: "btn btn-ok btn-small", type: "button", text: "Right", onclick: () => finalJudge(pid, true) }),
+          h("button", { class: "btn btn-bad btn-small", type: "button", text: "Wrong", onclick: () => finalJudge(pid, false) }),
+        );
+        panel.append(row);
+      }
+      if (fj.phase === "done") panel.append(h("div", { class: "desk-note", text: "All judged. Final scores are up top." }));
     }
   }
+
   function renderEditList(players, onlineSet) {
     const list = $("editList");
     if (list.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
     list.replaceChildren();
-    for (const [pid, p] of players) {
+    const all = Object.entries(S.players).sort((a, b) => (a[1].joined || 0) - (b[1].joined || 0));
+    const step = isBoard() ? 100 : 1;
+    for (const [pid, p] of all) {
       const input = h("input", { class: "edit-score", id: "score-" + pid, type: "number", inputmode: "numeric", "aria-label": "Score for " + (p.name || "player") });
       input.value = String(p.score || 0);
       input.addEventListener("change", () => setScore(pid, input.value));
@@ -660,12 +1348,86 @@ details[open] summary::before { content: "− "; }
       list.append(h("div", { class: "edit-row" }, [
         h("span", { class: "edit-swatch", style: { "--c": safeColor(p.color) } }),
         h("span", { class: "edit-name", text: label }),
-        h("button", { class: "step", type: "button", "aria-label": "Minus one", text: "−", onclick: () => adjust(pid, -1) }),
+        h("button", { class: "step", type: "button", "aria-label": "Minus " + step, text: "−", onclick: () => adjust(pid, -step) }),
         input,
-        h("button", { class: "step", type: "button", "aria-label": "Plus one", text: "+", onclick: () => adjust(pid, 1) }),
+        h("button", { class: "step", type: "button", "aria-label": "Plus " + step, text: "+", onclick: () => adjust(pid, step) }),
         del,
       ]));
     }
+  }
+
+  // ---------- TV ----------
+  function renderTv() {
+    const main = $("tvMain"); main.replaceChildren();
+    $("tvJoin").replaceChildren((location.host + location.pathname).replace(/\/$/, "") + " · code ", h("b", { text: code }));
+    if (!connected || !S) { $("tvTitle").textContent = "Game Night Buzzer"; main.append(h("div", { class: "tv-clue" }, [h("div", { class: "text", text: connected ? "Connecting…" : "Reconnecting to the host…" })])); return; }
+    if (!isBoard()) {
+      $("tvTitle").textContent = "Game Night Buzzer";
+      const w = S.lockedBy ? S.players[S.lockedBy] : null;
+      main.append(h("div", { class: "tv-clue" }, w
+        ? [h("div", { class: "meta", text: "Buzzed in first" }), h("div", { class: "buzzed", text: w.name, style: { color: safeColor(w.color) } })]
+        : [h("div", { class: "meta", text: "Buzzers open" }), h("div", { class: "text", text: "Waiting for a buzz" })]));
+      return;
+    }
+    const b = S.board;
+    $("tvTitle").textContent = ROUND_NAMES[b.round] || "Game over";
+    if (b.round === "FJ" && b.fj) {
+      const fj = b.fj;
+      if (fj.phase === "wager") main.append(h("div", { class: "tv-clue" }, [h("div", { class: "meta", text: "Final round category" }), h("div", { class: "text", text: fj.cat }), h("div", { class: "meta", text: "Wagers in: " + fj.wagered.length + " of " + fj.eligible.length })]));
+      else if (fj.phase === "clue") main.append(h("div", { class: "tv-clue" }, [h("div", { class: "meta", text: fj.cat }), h("div", { class: "text", text: fj.clue }), h("div", { class: "meta", text: "Answers in: " + fj.answered.length + " of " + fj.eligible.length })]));
+      else {
+        const box = h("div", { class: "tv-clue" }, [h("div", { class: "meta", text: fj.cat }), h("div", { class: "answer", text: fj.answer })]);
+        const res = h("div", { class: "tv-results" });
+        for (const pid of fj.eligible) {
+          const p = S.players[pid]; const r = fj.results[pid]; if (!p) continue;
+          res.append(h("div", { class: "judge-row" }, [
+            h("span", { class: "edit-swatch", style: { "--c": safeColor(p.color) } }),
+            h("div", {}, [h("div", { class: "who", text: p.name }), h("div", { class: "said", text: r ? r.response : "…" })]),
+            h("span", { text: r ? (r.right ? "+" : "−") + money(r.wager).replace("−", "") : "" }),
+            h("span", { text: r ? (r.right ? "Right" : "Wrong") : "" }),
+          ]));
+        }
+        box.append(res);
+        main.append(box);
+      }
+      return;
+    }
+    if (b.round === "done") { main.append(h("div", { class: "tv-clue" }, [h("div", { class: "meta", text: "Game over" }), h("div", { class: "text", text: "Thanks for playing" })])); return; }
+    const cur = b.cur;
+    if (!cur) {
+      const g = gridEl(b, false);
+      main.append(g);
+      return;
+    }
+    const kids = [h("div", { class: "meta", text: cur.cat + " · " + (cur.dd ? "Double Down" : money(cur.value)) })];
+    if (cur.dd && cur.phase === "wager") kids.push(h("div", { class: "text", text: "Double Down!" }));
+    else kids.push(h("div", { class: "text", text: cur.text }));
+    if (cur.answer) kids.push(h("div", { class: "answer", text: cur.answer }));
+    const who = cur.dd ? (cur.player && S.players[cur.player]) : (S.lockedBy && S.players[S.lockedBy]);
+    if (who && cur.phase !== "revealed") kids.push(h("div", { class: "buzzed", text: who.name + (cur.dd ? " · " + money(cur.wager) : ""), style: { color: safeColor(who.color) } }));
+    else if (cur.phase === "open") kids.push(h("div", { class: "meta", text: "Buzzers open" }));
+    main.append(h("div", { class: "tv-clue" }, kids));
+  }
+
+  // ---------- sample board (original clues, works offline) ----------
+  function sampleGame() {
+    const C = (q, a, dd) => ({ q, a, dd: !!dd, v: 0 });
+    const cats = ["World capitals", "Breakfast", "Science basics", "Animal kingdom", "Pop music", "U.S. states"];
+    const cols = [
+      [C("This city on the Seine is the capital of France", "Paris"), C("Canada's capital sits on a river with the same name", "Ottawa"), C("Australia's parliament moved to this planned capital in 1927", "Canberra"), C("Kenya's capital takes its name from a Maasai phrase for \"cool water\"", "Nairobi"), C("This Bolivian city is the highest seat of government in the world", "La Paz")],
+      [C("Belgian and Liège are kinds of this griddled breakfast", "Waffles"), C("Eggs Benedict gets topped with this lemony butter sauce", "Hollandaise"), C("Eggs poached in a spiced tomato sauce make up this North African and Middle Eastern dish", "Shakshuka"), C("A doctor from this country developed muesli around 1900", "Switzerland"), C("Grits are made from this treated, ground corn", "Hominy")],
+      [C("H2O is the chemical formula for this", "Water"), C("This planet is nicknamed the Red Planet", "Mars"), C("This force keeps the planets in orbit around the sun", "Gravity"), C("Often called the powerhouse of the cell", "Mitochondria", true), C("Element 79 on the periodic table, its symbol is Au", "Gold")],
+      [C("The largest animal known to have lived, it can top 90 feet long", "The blue whale"), C("A group of these black birds is called a murder", "Crows"), C("This Australian marsupial hops around with a joey in its pouch", "A kangaroo"), C("The only mammals capable of true flight", "Bats"), C("This tree-dwelling animal has fingerprints remarkably close to a human's", "A koala")],
+      [C("Her Eras Tour became the highest-grossing concert tour ever", "Taylor Swift"), C("This Liverpool band sang \"Hey Jude\"", "The Beatles"), C("Beyoncé got her start in this girl group", "Destiny's Child"), C("\"Purple Rain\" was a hit for this Minneapolis musician", "Prince"), C("This Swedish group's songs became the musical \"Mamma Mia!\"", "ABBA")],
+      [C("The Aloha State", "Hawaii"), C("The Grand Canyon is in this state", "Arizona"), C("The only state whose name has just one syllable", "Maine"), C("Boise is the capital of this state", "Idaho"), C("The smallest state by area", "Rhode Island")],
+    ];
+    const values = [200, 400, 600, 800, 1000];
+    const rows = values.map((v, r) => cols.map(col => ({ ...col[r], v })));
+    return {
+      title: "Sample game",
+      rounds: { J: { cats, rows, values }, DJ: null },
+      FJ: { cat: "Inventions", q: "Patented in 1876, its inventor reportedly first used it to say \"Mr. Watson, come here\"", a: "The telephone" },
+    };
   }
 })();
 </script>

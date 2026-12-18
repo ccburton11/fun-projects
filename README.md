@@ -4,4 +4,4 @@ Small side projects and games.
 
 | Project | What it is | Play |
 | --- | --- | --- |
-| [Game Night Buzzer](game-night-buzzer/) | Phone buzzer for trivia nights with a host, colors, and scores | `/game-night-buzzer/` on this repo's GitHub Pages site |
+| [Game Night Buzzer](game-night-buzzer/) | Phone buzzers plus a TV trivia board that loads games from J-Archive | `/game-night-buzzer/` on this repo's GitHub Pages site |
