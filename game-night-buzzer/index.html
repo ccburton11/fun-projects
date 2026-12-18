@@ -44,6 +44,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .board-strip { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
 .strip-inner { display: flex; gap: 8px; overflow-x: auto; padding-block: 10px; scrollbar-width: none; }
 .strip-inner::-webkit-scrollbar { display: none; }
+.strip-inner > :first-child { margin-left: auto; }
+.strip-inner > :last-child { margin-right: auto; }
 .chip { flex: 0 0 auto; min-width: 74px; display: flex; flex-direction: column; gap: 2px; padding: 6px 10px 6px 12px; border-radius: 10px; background: var(--panel-2); position: relative; overflow: hidden; border: 2px solid transparent; }
 .chip::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--c); }
 .chip.is-up { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, var(--panel-2)); }
@@ -276,7 +278,6 @@ details[open] > summary::before { content: "− "; }
 
         <!-- Trivia board controls -->
         <div id="boardDesk" hidden>
-          <div class="desk-head" style="margin-bottom:8px"><span class="round-label" id="hostRoundLabel"></span><span class="desk-note" id="hostControlNote"></span></div>
           <div class="grid" id="hostGrid"></div>
           <div id="hostCluePanel" hidden style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
             <div class="clue-card" style="max-width:none">
@@ -297,7 +298,7 @@ details[open] > summary::before { content: "− "; }
             <button class="btn btn-small" id="nextRoundBtn" type="button">Next round</button>
           </div>
           <div class="toggles">
-            <label class="toggle"><input type="checkbox" id="hostPlaysToggle"> <span><b>I'm playing too</b><br>You get a buzzer, and whoever buzzes in checks the answer on their own phone.</span></label>
+            <label class="toggle"><input type="checkbox" id="hostPlaysToggle"> <span><b>I'm playing too</b></span></label>
             <label class="toggle"><input type="checkbox" id="deductToggle" checked> <span>Take points for wrong answers</span></label>
           </div>
         </div>
@@ -1185,9 +1186,8 @@ details[open] > summary::before { content: "− "; }
 
     if (role === "tv") { renderTv(); $("hostState").textContent = connected ? "Shared screen" : "Lost the host, retrying"; return; }
     renderStage();
-    const others = Math.max(0, onlineSet.size - 1);
     $("hostState").textContent = role === "host"
-      ? "You're hosting · " + others + (others === 1 ? " player" : " players") + " connected"
+      ? "You're hosting"
       : (connected ? "Connected to host" : "Lost the host, retrying");
     if (role === "host" && S) renderDesk(players, onlineSet);
   }
@@ -1366,9 +1366,6 @@ details[open] > summary::before { content: "− "; }
   function renderBoardDesk() {
     const b = S.board;
     $("hostPlaysToggle").checked = !!S.hostPlays;
-    $("hostRoundLabel").textContent = (ROUND_NAMES[b.round] || "Game over") + " · " + b.title;
-    const ctl = b.control ? S.players[b.control] : null;
-    $("hostControlNote").textContent = ctl ? ctl.name + " picks next" : "";
     const grid = $("hostGrid");
     grid.replaceWith(Object.assign(gridEl(b, true), { id: "hostGrid" }));
     $("hostGrid").hidden = b.round === "FJ" || b.round === "done" || !!b.cur;
@@ -1431,7 +1428,6 @@ details[open] > summary::before { content: "− "; }
         } else if (cur.check !== pid) {
           add("Send answer to " + p.name, "btn-gold", () => sendAnswer(pid), true);
           judge();
-          note = "After " + p.name + " answers out loud";
         } else {
           note = p.name + " is checking the answer";
           judge();
@@ -1440,7 +1436,7 @@ details[open] > summary::before { content: "− "; }
         add("Nobody got it · show answer", "", revealNoOne, true);
       }
       if (cur.phase === "revealed") add("Back to the board", "btn-gold", backToBoard, true);
-      $("deskNote").textContent = note ? note : who ? "Ruling on " + who.name : cur.phase === "reading" ? (S.lockedOut.length ? "Wrong answer. Reopen buzzers or move on" : "Read it out, then open buzzers") : "";
+      $("deskNote").textContent = note ? note : who ? "" : cur.phase === "reading" ? (S.lockedOut.length ? "Wrong answer. Reopen buzzers or move on" : "Read it out, then open buzzers") : "";
     } else {
       $("deskNote").textContent = b.round === "FJ" ? "" : b.round === "done" ? "Game over" : boardDone ? "Every clue is played" : "Tap a clue";
     }
