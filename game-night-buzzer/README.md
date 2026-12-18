@@ -29,15 +29,15 @@ J-Archive pages are loaded in the host's browser when the game starts. J-Archive
 
 ## Set up the J-Archive helper (about 5 minutes, free)
 
-The helper is a tiny Cloudflare Worker that fetches one J-Archive game page at a time for the buzzer site. It only fetches J-Archive game pages, nothing else.
+The helper is a tiny Cloudflare Worker ([`helper/worker.js`](helper/worker.js)) that fetches one J-Archive game page at a time for the buzzer site. It only fetches J-Archive game pages, nothing else. GitHub deploys it for you.
 
-1. Make a free account at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up).
-2. Go to **Workers & Pages**, tap **Create**, then **Create Worker**. Give it a name like `jarchive-helper` and tap **Deploy**.
-3. Tap **Edit code**, delete what's there, and paste in everything from [`helper/worker.js`](helper/worker.js). Tap **Deploy**.
-4. Copy the Worker's address. It looks like `https://jarchive-helper.your-name.workers.dev`.
-5. In the buzzer, open **Play a trivia board** on the host desk, paste that address in the **Helper address** box, and tap **Save**. It's saved on that device.
+1. Make a free account at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up). Open **Workers & Pages** once so Cloudflare sets up your `workers.dev` address.
+2. Go to **My Profile → API Tokens → Create Token**, use the **Edit Cloudflare Workers** template, and create the token.
+3. In this GitHub repo, go to **Settings → Secrets and variables → Actions → New repository secret**. Name it `CLOUDFLARE_API_TOKEN` and paste the token.
+4. Go to **Actions → Deploy J-Archive helper → Run workflow**. When it finishes, the log shows the helper's address, like `https://jarchive-helper.your-name.workers.dev`.
+5. In the buzzer, open **Play a trivia board** on the host desk, paste that address in **Helper address**, and tap **Save**.
 
-To check it, open the Worker's address with `?game_id=4500` on the end. You should see a J-Archive game page.
+If the deploy says it can't tell which account to use, also add a secret named `CLOUDFLARE_ACCOUNT_ID` with the Account ID from the Cloudflare dashboard's Workers & Pages page.
 
 Notes:
 - The host needs to keep the page open for the game to run.
