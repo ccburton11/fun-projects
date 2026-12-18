@@ -60,10 +60,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 /* Stage */
 .stage { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 18px; padding-block: 20px 24px; }
 .status { text-align: center; min-height: 78px; display: flex; flex-direction: column; justify-content: center; gap: 4px; max-width: 100%; }
-.status-kicker { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.status-kicker { font-size: 19px; font-style: italic; color: var(--muted); font-weight: 500; margin-bottom: 2px; }
 .status-main { font-family: var(--display); font-weight: 900; font-size: clamp(32px, 10vw, 54px); line-height: 1; text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; }
 .clue-card { width: 100%; max-width: 560px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
-.clue-meta { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); font-weight: 800; }
+.clue-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 15px; color: var(--accent); font-weight: 800; line-height: 1.2; }
+.meta-tag { font-size: .85em; font-weight: 800; color: var(--bg); background: var(--accent); border-radius: 6px; padding: .12em .5em; white-space: nowrap; }
 .clue-text { font-size: 18px; line-height: 1.4; text-wrap: pretty; }
 .clue-answer { font-size: 18px; line-height: 1.4; color: var(--ok); font-weight: 700; }
 
@@ -91,7 +92,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .toggle { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--muted); line-height: 1.35; cursor: pointer; }
 .toggle b { color: var(--fg); font-size: 15px; }
 .toggle input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent); flex: 0 0 auto; }
-.buzzer small { display: block; font-family: var(--body); font-size: 13px; font-weight: 600; letter-spacing: .08em; opacity: .85; margin-top: 4px; }
+.buzzer small { display: block; font-family: var(--body); font-size: 17px; font-style: italic; font-weight: 600; opacity: .85; margin-top: 2px; }
 
 /* Final round form on phones */
 .final-form { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
@@ -104,12 +105,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .cell:disabled { cursor: default; }
 .cell.used, .cell.missing { background: color-mix(in srgb, var(--cell) 35%, var(--bg)); color: transparent; }
 .cell.picking:not(:disabled):hover { background: color-mix(in srgb, var(--cell) 70%, var(--accent)); }
-.round-label { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.round-label { font-size: 16px; font-style: italic; color: var(--muted); font-weight: 500; }
 
 /* Host desk */
 .desk { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
 .desk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.desk-title { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 800; }
+.desk-title { font-family: var(--title); font-size: 18px; color: var(--accent); }
 .desk-note { font-size: 12px; color: var(--muted); line-height: 1.4; }
 .share { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--bg); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; }
 .share-code { font-family: var(--display); font-weight: 900; font-size: 30px; letter-spacing: .08em; color: var(--accent); }
@@ -164,13 +165,13 @@ details[open] > summary::before { content: "− "; }
 .tv .cat { font-size: clamp(14px, 2.4vw, 40px); min-height: 0; line-height: 1.05; letter-spacing: .01em; padding: 1vh .6vw; overflow-wrap: normal; word-break: normal; overflow: hidden; }
 .tv .cell { font-size: clamp(20px, min(4.2vw, 7.5vh), 64px); min-height: 0; }
 .tv-clue { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 3vh; padding: 4vh 4vw; background: var(--cell); border-radius: 16px; min-height: 60vh; }
-.tv-clue .meta { font-size: clamp(14px, 1.8vw, 26px); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 800; }
+.tv-clue .meta { font-size: clamp(16px, 2vw, 30px); color: var(--accent); font-weight: 800; justify-content: center; }
 .tv-clue .text { font-family: var(--display); font-weight: 700; font-size: clamp(28px, 4.4vw, 72px); line-height: 1.12; text-transform: uppercase; text-wrap: balance; max-width: 28ch; }
 .tv-clue .answer { font-size: clamp(20px, 2.6vw, 40px); color: var(--ok); font-weight: 800; }
 .tv-open { font-family: var(--display); font-weight: 900; font-size: clamp(32px, 5.5vw, 88px); letter-spacing: .06em; text-transform: uppercase; color: var(--bg); background: var(--accent); padding: .3em 1.1em; border-radius: 999px; box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); animation: tvOpen 1.6s ease-out infinite; }
 @keyframes tvOpen { 70% { box-shadow: 0 0 0 .5em transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 .tv-slot { flex: 0 0 auto; height: clamp(56px, 11vh, 120px); display: flex; align-items: center; justify-content: center; gap: 2vw; flex-wrap: wrap; text-align: center; }
-.tv-slot .meta { font-size: clamp(14px, 1.8vw, 26px); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 800; }
+.tv-slot .meta { font-size: clamp(18px, 2.2vw, 34px); font-style: italic; color: var(--accent); font-weight: 700; }
 .tv-slot .tv-open { font-size: min(clamp(22px, 3.6vw, 56px), 6.5vh); line-height: 1.15; padding: .12em .9em; animation: none; box-shadow: none; }
 .tv-slot + .tv-clue { flex: 1 1 auto; min-height: 0; margin: 0 max(6px, .8vh) max(6px, .8vh); }
 .tv-slot .buzzed { font-family: var(--display); font-weight: 900; font-size: clamp(28px, 4.4vw, 64px); line-height: 1; text-transform: uppercase; }
@@ -207,7 +208,8 @@ details[open] > summary::before { content: "− "; }
 .field input { font: inherit; font-size: 22px; font-weight: 700; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); width: 100%; transition: border-color .15s, box-shadow .15s; }
 .field input::placeholder { text-transform: uppercase; letter-spacing: .04em; color: var(--muted); opacity: .8; }
 .field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
-#codeInput { text-transform: uppercase; letter-spacing: .08em; }
+#codeInput { text-transform: uppercase; letter-spacing: .04em; }
+.foot-info { display: inline-flex; gap: 14px; flex-wrap: wrap; }
 .hint { font-size: 13px; color: var(--muted); line-height: 1.4; }
 .err { color: var(--bad); font-size: 14px; min-height: 1.2em; line-height: 1.4; }
 .btn-join { background: var(--accent); color: #2A1E00; border-color: transparent; font-size: 18px; padding: 16px; }
@@ -370,7 +372,7 @@ details[open] > summary::before { content: "− "; }
     </main>
 
     <footer class="foot wrap">
-      <span><span class="dot" id="connDot"></span>Room <b id="roomLabel"></b> · <span id="hostState"></span></span>
+      <span class="foot-info"><span><span class="dot" id="connDot"></span>Room <b id="roomLabel"></b></span><span id="hostState"></span></span>
       <button class="linkbtn" id="leaveBtn" type="button">Leave room</button>
     </footer>
   </div>
@@ -655,6 +657,7 @@ details[open] > summary::before { content: "− "; }
     const c = Array.from(conns.values()).find(x => x.pid === pid && !x.screen && x.conn.open);
     if (!c) { toast((S.players[pid]?.name || "That player") + " isn't connected right now."); return; }
     cur.check = pid;
+    cur.saw = [...new Set([...(cur.saw || []), pid])];
     changed(); // the state goes out first, so the player's phone knows it's their turn to check
     try { c.conn.send({ t: "answer", key: clueKey(), a: curCell().a }); } catch {}
   }
@@ -957,11 +960,17 @@ details[open] > summary::before { content: "− "; }
     if (cur.dd) { finishClue(); changed(); return; }
     if (!S.lockedOut.includes(pid)) S.lockedOut.push(pid);
     cur.check = null;
-    // Everyone in the room has already missed this one: nobody is left to steal, so show the answer.
+    // Everyone in the room has missed: unlock everyone again, except anyone who has already seen the answer.
+    // If that leaves nobody, show the answer.
     const online = onlinePids();
     if (!contestants().some(p => online.includes(p) && !S.lockedOut.includes(p))) {
-      if (pid === S.hostPid) showHostAnswer = false;
-      finishClue(); changed(); return;
+      const saw = cur.saw || [];
+      if (!contestants().some(p => online.includes(p) && !saw.includes(p))) {
+        if (pid === S.hostPid) showHostAnswer = false;
+        finishClue(); changed(); return;
+      }
+      S.lockedOut = S.lockedOut.filter(p => saw.includes(p));
+      cur.retry = true;
     }
     // When the host is playing too, buzzers reopen right away so the others can steal.
     cur.phase = S.hostPlays || S.autoOpen ? "open" : "reading";
@@ -1301,11 +1310,11 @@ details[open] > summary::before { content: "− "; }
     if (checking) bz.hidden = true;
     if (!card.hidden) {
       if (fj) {
-        $("clueMeta").textContent = "Final round · " + fj.cat;
+        setMeta($("clueMeta"), fj.cat, "Final round");
         $("clueText").textContent = fj.clue || "Clue coming after wagers.";
         if (fj.answer) { $("clueAnswer").hidden = false; $("clueAnswer").textContent = "Answer: " + fj.answer; }
       } else {
-        $("clueMeta").textContent = cur.cat + " · " + (cur.dd ? "Double Down" : money(cur.value));
+        setMeta($("clueMeta"), cur.cat, cur.dd ? "Double Down" : money(cur.value));
         $("clueText").textContent = cur.text;
         if (cur.answer) { $("clueAnswer").hidden = false; $("clueAnswer").textContent = "Answer: " + cur.answer; }
         else if (checking) { $("clueAnswer").hidden = false; $("clueAnswer").textContent = "Answer: " + myCheck.a; }
@@ -1334,7 +1343,7 @@ details[open] > summary::before { content: "− "; }
     if (checking) {
       kicker.textContent = myCheck.sent ? "Sent to the host" : "Here's the answer";
       head.textContent = myCheck.sent ? "Thanks!" : "Did you get it?";
-      sub.textContent = "YOU'RE UP";
+      sub.textContent = "You're up";
       return;
     }
     if (S.lockedBy) {
@@ -1342,7 +1351,7 @@ details[open] > summary::before { content: "− "; }
       kicker.textContent = S.lockedBy === myPid ? "You buzzed first" : "Buzzed in first";
       head.textContent = w?.name || "Someone";
       head.style.color = safeColor(w?.color);
-      sub.textContent = st === "won" ? "YOU'RE UP" : "LOCKED";
+      sub.textContent = st === "won" ? "You're up" : "Locked";
       return;
     }
     if (board) {
@@ -1352,35 +1361,39 @@ details[open] > summary::before { content: "− "; }
         const cleared = S.board.used.every(row => row.every(u => u));
         head.textContent = cleared ? "That's the board" : ctl ? (S.board.control === myPid ? "You pick next" : ctl.name + " picks") : "Pick a clue";
         if (ctl && !cleared) head.style.color = safeColor(ctl.color);
-        sub.textContent = "WAIT";
+        sub.textContent = "Wait";
       } else if (cur.dd) {
         const p = cur.player ? S.players[cur.player] : null;
         kicker.textContent = "Double Down";
         head.textContent = cur.phase === "wager" ? "Wager time" : (p ? p.name + " answers" : "Answering");
-        sub.textContent = "NO BUZZING";
+        sub.textContent = "No buzzing";
       } else if (cur.phase === "reading") {
-        if (st === "out") { kicker.textContent = "You already took a shot"; head.textContent = "Sit tight"; sub.textContent = "LOCKED OUT"; }
-        else if (S.lockedOut.length) { kicker.textContent = "Wrong answer"; head.textContent = "Get ready to steal"; sub.textContent = "NOT YET"; }
-        else { kicker.textContent = cur.auto ? "Buzzers open when the bar runs out" : "Listen to the clue"; head.textContent = "Wait for it…"; sub.textContent = "NOT YET"; }
+        if (st === "out") { kicker.textContent = "You already took a shot"; head.textContent = "Sit tight"; sub.textContent = "Locked out"; }
+        else if (S.lockedOut.length) { kicker.textContent = "Wrong answer"; head.textContent = "Get ready to steal"; sub.textContent = "Not yet"; }
+        else { kicker.textContent = cur.auto ? "Buzzers open when the bar runs out" : "Listen to the clue"; head.textContent = "Wait for it…"; sub.textContent = "Not yet"; }
       } else if (cur.phase === "revealed") {
-        kicker.textContent = "Answer"; head.textContent = "Back to the board"; sub.textContent = "WAIT";
+        kicker.textContent = "Answer"; head.textContent = "Back to the board"; sub.textContent = "Wait";
       } else if (st === "out") {
-        kicker.textContent = "You already took a shot"; head.textContent = "Sit tight"; sub.textContent = "LOCKED OUT";
+        kicker.textContent = "You already took a shot"; head.textContent = "Sit tight"; sub.textContent = "Locked out";
       } else if (st === "sent") {
-        kicker.textContent = "Buzz sent"; head.textContent = "Checking…"; sub.textContent = "LOCKED";
+        kicker.textContent = "Buzz sent"; head.textContent = "Checking…"; sub.textContent = "Locked";
       } else {
-        kicker.textContent = S.lockedOut.length ? "Others can steal" : "Buzzers open";
+        kicker.textContent = cur.retry ? "Another try" : S.lockedOut.length ? "Others can steal" : "Buzzers open";
         head.textContent = hostInBoard && !S.hostPlays ? "Waiting for a buzz" : "Go!";
         sub.textContent = me?.name || "";
       }
       return;
     }
-    if (st === "sent") { kicker.textContent = "Buzz sent"; head.textContent = "Checking…"; sub.textContent = "LOCKED"; }
-    else if (st === "out") { kicker.textContent = "You already took a shot"; head.textContent = "Sit tight"; sub.textContent = "LOCKED OUT"; }
+    if (st === "sent") { kicker.textContent = "Buzz sent"; head.textContent = "Checking…"; sub.textContent = "Locked"; }
+    else if (st === "out") { kicker.textContent = "You already took a shot"; head.textContent = "Sit tight"; sub.textContent = "Locked out"; }
     else if (st === "wait") { kicker.textContent = "Room " + code; head.textContent = "Hold on…"; }
     else { kicker.textContent = S.lockedOut.length ? "Others can steal" : "Buzzers open"; head.textContent = "Ready"; sub.textContent = me?.name || ""; }
   }
 
+  function setMeta(el, cat, tag) {
+    el.replaceChildren(h("span", { class: "meta-cat", text: cat }), h("span", { class: "meta-tag", text: tag }));
+    return el;
+  }
   function renderFinalForm(fj) {
     const form = $("finalForm");
     const eligible = fj && (role === "player" || (role === "host" && S.hostPlays)) && fj.eligible.includes(myPid);
@@ -1396,7 +1409,7 @@ details[open] > summary::before { content: "− "; }
     const inp = $("finalInput");
     if (fj.phase === "wager") {
       const max = Math.max(0, S.players[myPid]?.score || 0);
-      $("finalLabel").textContent = "Category: " + fj.cat + " · wager up to " + money(max);
+      $("finalLabel").textContent = "Category: " + fj.cat + ". Wager up to " + money(max);
       inp.type = "number"; inp.inputMode = "numeric"; inp.placeholder = "Your wager"; inp.setAttribute("aria-label", "Your wager");
     } else {
       $("finalLabel").textContent = "Your answer";
@@ -1467,7 +1480,7 @@ details[open] > summary::before { content: "− "; }
     const cur = b.cur;
     if (cur) {
       const cell = curCell();
-      $("hcMeta").textContent = cur.cat + " · " + (cur.dd ? "Double Down" : money(cur.value));
+      setMeta($("hcMeta"), cur.cat, cur.dd ? "Double Down" : money(cur.value));
       const hideClue = S.hostPlays && cur.dd && cur.phase === "wager";
       $("hcText").textContent = hideClue ? "Double Down! Get the wager first." : cell.q;
       $("hcAnswer").textContent = "Answer: " + cell.a;
@@ -1492,9 +1505,9 @@ details[open] > summary::before { content: "− "; }
       const who = cur.dd ? (cur.player && S.players[cur.player]) : (S.lockedBy && S.players[S.lockedBy]);
       if (cur.phase === "reading") {
         if (!cur.auto) add(S.lockedOut.length ? "Open buzzers for everyone else" : "Open buzzers", "btn-gold", openBuzzers, true);
-        if (S.lockedOut.length) add("Nobody got it · show answer", "", revealNoOne, true);
+        if (S.lockedOut.length) add("Nobody got it, show the answer", "", revealNoOne, true);
       }
-      if (cur.phase === "open") { add("Nobody got it · show answer", "", revealNoOne, true); }
+      if (cur.phase === "open") { add("Nobody got it, show the answer", "", revealNoOne, true); }
       if (cur.phase === "locked" || cur.phase === "dd") {
         const val = cur.dd ? cur.wager : cur.value;
         const pid = answererOf(cur), p = pid && S.players[pid];
@@ -1505,7 +1518,7 @@ details[open] > summary::before { content: "− "; }
         if (!S.hostPlays || !p) judge();
         else if (pid === S.hostPid) {
           // The host buzzed in: say the answer out loud, then check it.
-          if (!showHostAnswer) { add("Check my answer", "btn-gold", () => { showHostAnswer = true; render(); }, true); }
+          if (!showHostAnswer) { add("Check my answer", "btn-gold", () => { showHostAnswer = true; cur.saw = [...new Set([...(cur.saw || []), S.hostPid])]; changed(); }, true); }
           else judge();
         } else if (cur.check !== pid) {
           add("Send answer to " + p.name, "btn-gold", () => sendAnswer(pid), true);
@@ -1514,7 +1527,7 @@ details[open] > summary::before { content: "− "; }
           judge();
           add("Send it again", "btn-quiet btn-small", () => sendAnswer(pid), true);
         }
-        add("Nobody got it · show answer", "", revealNoOne, true);
+        add("Nobody got it, show the answer", "", revealNoOne, true);
       }
       if (cur.phase === "revealed") add("Back to the board", "btn-gold", backToBoard, true);
       $("deskNote").textContent = "";
@@ -1532,7 +1545,7 @@ details[open] > summary::before { content: "− "; }
     panel.replaceChildren();
     if (panel.hidden) return;
     panel.append(h("div", { class: "clue-card", style: { "max-width": "none" } }, [
-      h("div", { class: "clue-meta", text: "Final round · " + fj.cat }),
+      setMeta(h("div", { class: "clue-meta" }), fj.cat, "Final round"),
       h("div", { class: "clue-text", text: S.hostPlays && fj.phase === "wager" ? "Clue is hidden until wagers are in, since you're playing too." : G.FJ.q }),
       (fj.phase === "judge" || fj.phase === "done") ? h("div", { class: "clue-answer", text: "Answer: " + G.FJ.a }) : null,
     ]));
@@ -1554,7 +1567,7 @@ details[open] > summary::before { content: "− "; }
         const row = h("div", { class: "judge-row" }, [
           h("span", { class: "edit-swatch", style: { "--c": safeColor(p.color) } }),
           h("div", {}, [
-            h("div", { class: "who", text: p.name + " · wagered " + money(sub.wager || 0) }),
+            h("div", { class: "who", text: p.name + " wagered " + money(sub.wager || 0) }),
             h("div", { class: "said", text: sub.response || "(no answer)" }),
           ]),
         ]);
@@ -1618,7 +1631,7 @@ details[open] > summary::before { content: "− "; }
 
   function renderTv() {
     const main = $("tvMain"); main.replaceChildren();
-    $("tvJoin").replaceChildren((location.host + location.pathname).replace(/\/$/, "") + " · code ", h("b", { text: code }));
+    $("tvJoin").replaceChildren("Room code ", h("b", { text: code }));
     if (!connected || !S) { $("tvTitle").textContent = "Game Night Buzzer"; main.append(h("div", { class: "tv-clue" }, [h("div", { class: "text", text: connected ? "Connecting…" : "Reconnecting to the host…" })])); return; }
     if (!isBoard()) {
       $("tvTitle").textContent = "Game Night Buzzer";
@@ -1659,7 +1672,7 @@ details[open] > summary::before { content: "− "; }
       fitCats(g);
       return;
     }
-    const kids = [h("div", { class: "meta", text: cur.cat + " · " + (cur.dd ? "Double Down" : money(cur.value)) })];
+    const kids = [setMeta(h("div", { class: "meta clue-meta" }), cur.cat, cur.dd ? "Double Down" : money(cur.value))];
     if (cur.dd && cur.phase === "wager") kids.push(h("div", { class: "text", text: "Double Down!" }));
     else kids.push(h("div", { class: "text", text: cur.text }));
     if (cur.answer) kids.push(h("div", { class: "answer", text: cur.answer }));
@@ -1668,14 +1681,15 @@ details[open] > summary::before { content: "− "; }
     const who = cur.dd ? (cur.player && S.players[cur.player]) : (S.lockedBy && S.players[S.lockedBy]);
     const isOpen = cur.phase === "open" && !who;
     if (who && cur.phase !== "revealed") {
-      slot.push(h("div", { class: "buzzed", text: who.name + (cur.dd ? " · " + money(cur.wager) : ""), style: { color: safeColor(who.color) } }));
+      slot.push(h("div", { class: "buzzed", text: who.name + (cur.dd ? " for " + money(cur.wager) : ""), style: { color: safeColor(who.color) } }));
       if (cur.check) slot.push(h("div", { class: "meta", text: "Checking the answer…" }));
     }
     else if (isOpen) {
       slot.push(h("div", { class: "tv-open", text: "Buzzers open" }));
-      if (S.lockedOut.length) slot.push(h("div", { class: "meta", text: "Your chance to steal" }));
+      if (cur.retry) slot.push(h("div", { class: "meta", text: "Everyone gets another try" }));
+      else if (S.lockedOut.length) slot.push(h("div", { class: "meta", text: "Your chance to steal" }));
     }
-    else if (cur.phase === "reading" && S.lockedOut.length) slot.push(h("div", { class: "meta", text: "Wrong answer · others can steal" }));
+    else if (cur.phase === "reading" && S.lockedOut.length) slot.push(h("div", { class: "meta", text: "Wrong answer. Others can steal" }));
     else if (cur.phase === "reading" && cur.auto) { const bar = h("div", { class: "auto-bar" }, [h("i")]); setAutoBar(bar, cur); slot.push(bar); }
     main.append(h("div", { class: "tv-slot" }, slot), h("div", { class: "tv-clue" + (isOpen ? " is-open" : "") }, kids));
   }
