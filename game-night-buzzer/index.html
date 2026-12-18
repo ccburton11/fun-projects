@@ -86,7 +86,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .auto-bar { width: 100%; max-width: 440px; height: 10px; border-radius: 99px; background: var(--line); overflow: hidden; margin-bottom: 16px; }
 .auto-bar i { display: block; height: 100%; background: var(--accent); transform-origin: left; animation-name: drain; animation-timing-function: linear; animation-fill-mode: both; }
 @keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-.tv-clue .auto-bar { max-width: 60vw; height: 1.6vh; margin: 0; }
+.tv-slot .auto-bar { max-width: 60vw; height: 1.6vh; margin: 0; }
 .toggles { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 .toggle { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--muted); line-height: 1.35; cursor: pointer; }
 .toggle b { color: var(--fg); font-size: 15px; }
@@ -169,6 +169,15 @@ details[open] > summary::before { content: "− "; }
 .tv-clue .answer { font-size: clamp(20px, 2.6vw, 40px); color: var(--ok); font-weight: 800; }
 .tv-open { font-family: var(--display); font-weight: 900; font-size: clamp(32px, 5.5vw, 88px); letter-spacing: .06em; text-transform: uppercase; color: var(--bg); background: var(--accent); padding: .3em 1.1em; border-radius: 999px; box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); animation: tvOpen 1.6s ease-out infinite; }
 @keyframes tvOpen { 70% { box-shadow: 0 0 0 .5em transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.tv-slot { flex: 0 0 auto; height: clamp(56px, 11vh, 120px); display: flex; align-items: center; justify-content: center; gap: 2vw; flex-wrap: wrap; text-align: center; }
+.tv-slot .meta { font-size: clamp(14px, 1.8vw, 26px); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 800; }
+.tv-slot .tv-open { font-size: min(clamp(22px, 3.6vw, 56px), 6.5vh); line-height: 1.15; padding: .12em .9em; animation: none; box-shadow: none; }
+.tv-slot + .tv-clue { flex: 1 1 auto; min-height: 0; margin: 0 max(6px, .8vh) max(6px, .8vh); }
+.tv-slot .buzzed { font-family: var(--display); font-weight: 900; font-size: clamp(28px, 4.4vw, 64px); line-height: 1; text-transform: uppercase; }
+/* Buzzers open: the clue box itself lights up with a heavy yellow edge that glows slowly */
+.tv-clue { transition: box-shadow .2s; }
+.tv-clue.is-open { box-shadow: inset 0 0 0 max(6px, .8vh) var(--accent); animation: boxGlow 1.6s ease-in-out infinite; }
+@keyframes boxGlow { 50% { box-shadow: inset 0 0 0 max(6px, .8vh) var(--accent), inset 0 0 4vh color-mix(in srgb, var(--accent) 45%, transparent); } }
 .tv-clue .buzzed { font-family: var(--display); font-weight: 900; font-size: clamp(28px, 4vw, 60px); text-transform: uppercase; }
 .tv .strip-inner { justify-content: center; flex-wrap: wrap; overflow: visible; }
 .tv .chip { min-width: 120px; padding: 8px 14px 8px 16px; }
@@ -205,7 +214,7 @@ details[open] > summary::before { content: "− "; }
 
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 20; max-width: calc(100% - 32px); }
 
-@media (prefers-reduced-motion: reduce) { .buzzer[data-state="won"], .tv-open, .logo, .logo span { animation: none; } .buzzer { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .buzzer[data-state="won"], .tv-open, .tv-clue.is-open, .logo, .logo span { animation: none; } .buzzer { transition: none; } }
 @media (max-width: 520px) {
   .grid { gap: 4px; }
   .cat { font-size: 9px; letter-spacing: 0; padding: 6px 3px; overflow-wrap: normal; hyphens: auto; -webkit-hyphens: auto; }
@@ -1648,18 +1657,21 @@ details[open] > summary::before { content: "− "; }
     if (cur.dd && cur.phase === "wager") kids.push(h("div", { class: "text", text: "Double Down!" }));
     else kids.push(h("div", { class: "text", text: cur.text }));
     if (cur.answer) kids.push(h("div", { class: "answer", text: cur.answer }));
+    // Status lives in a fixed-height slot above the clue box, so the clue text never moves while people read it.
+    const slot = [];
     const who = cur.dd ? (cur.player && S.players[cur.player]) : (S.lockedBy && S.players[S.lockedBy]);
+    const isOpen = cur.phase === "open" && !who;
     if (who && cur.phase !== "revealed") {
-      kids.push(h("div", { class: "buzzed", text: who.name + (cur.dd ? " · " + money(cur.wager) : ""), style: { color: safeColor(who.color) } }));
-      if (cur.check) kids.push(h("div", { class: "meta", text: "Checking the answer…" }));
+      slot.push(h("div", { class: "buzzed", text: who.name + (cur.dd ? " · " + money(cur.wager) : ""), style: { color: safeColor(who.color) } }));
+      if (cur.check) slot.push(h("div", { class: "meta", text: "Checking the answer…" }));
     }
-    else if (cur.phase === "open") {
-      kids.push(h("div", { class: "tv-open", text: "Buzzers open" }));
-      if (S.lockedOut.length) kids.push(h("div", { class: "meta", text: "Your chance to steal" }));
+    else if (isOpen) {
+      slot.push(h("div", { class: "tv-open", text: "Buzzers open" }));
+      if (S.lockedOut.length) slot.push(h("div", { class: "meta", text: "Your chance to steal" }));
     }
-    else if (cur.phase === "reading" && S.lockedOut.length) kids.push(h("div", { class: "meta", text: "Wrong answer · others can steal" }));
-    else if (cur.phase === "reading" && cur.auto) { const bar = h("div", { class: "auto-bar" }, [h("i")]); setAutoBar(bar, cur); kids.push(bar); }
-    main.append(h("div", { class: "tv-clue" }, kids));
+    else if (cur.phase === "reading" && S.lockedOut.length) slot.push(h("div", { class: "meta", text: "Wrong answer · others can steal" }));
+    else if (cur.phase === "reading" && cur.auto) { const bar = h("div", { class: "auto-bar" }, [h("i")]); setAutoBar(bar, cur); slot.push(bar); }
+    main.append(h("div", { class: "tv-slot" }, slot), h("div", { class: "tv-clue" + (isOpen ? " is-open" : "") }, kids));
   }
 
   // ---------- sample board (original clues, works offline) ----------
