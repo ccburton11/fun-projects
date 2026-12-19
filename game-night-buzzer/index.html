@@ -167,6 +167,7 @@ details[open] > summary::before { content: "− "; }
 .tv-clue { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 3vh; padding: 4vh 4vw; background: var(--cell); border-radius: 16px; min-height: 60vh; }
 .tv-clue .meta { font-size: clamp(16px, 2vw, 30px); color: var(--accent); font-weight: 800; justify-content: center; }
 .tv-clue .text { font-family: var(--display); font-weight: 700; font-size: clamp(28px, 4.4vw, 72px); line-height: 1.12; text-transform: uppercase; text-wrap: balance; max-width: 28ch; }
+.tv-clue .won { font-family: var(--display); font-weight: 900; font-size: clamp(28px, 4.4vw, 72px); line-height: 1.1; text-transform: uppercase; color: var(--ok); overflow-wrap: anywhere; }
 .tv-clue .answer { font-size: clamp(20px, 2.6vw, 40px); color: var(--ok); font-weight: 800; }
 .tv-open { font-family: var(--display); font-weight: 900; font-size: clamp(32px, 5.5vw, 88px); letter-spacing: .06em; text-transform: uppercase; color: var(--bg); background: var(--accent); padding: .3em 1.1em; border-radius: 999px; box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); animation: tvOpen 1.6s ease-out infinite; }
 @keyframes tvOpen { 70% { box-shadow: 0 0 0 .5em transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
@@ -947,6 +948,7 @@ details[open] > summary::before { content: "− "; }
     const pid = cur.dd ? cur.player : S.lockedBy;
     if (!pid || !S.players[pid]) return;
     S.players[pid].score = (S.players[pid].score || 0) + (cur.dd ? cur.wager : cur.value);
+    cur.winner = { pid, amount: cur.dd ? cur.wager : cur.value };
     b.control = pid;
     finishClue();
     changed();
@@ -1672,7 +1674,11 @@ details[open] > summary::before { content: "− "; }
       fitCats(g);
       return;
     }
-    const kids = [setMeta(h("div", { class: "meta clue-meta" }), cur.cat, cur.dd ? "Double Down" : money(cur.value))];
+    const kids = [];
+    // Whoever got it right, in green, above the category once the answer is up.
+    const won = cur.phase === "revealed" && cur.winner && S.players[cur.winner.pid];
+    if (won) kids.push(h("div", { class: "won", text: won.name + " +" + money(cur.winner.amount) }));
+    kids.push(setMeta(h("div", { class: "meta clue-meta" }), cur.cat, cur.dd ? "Double Down" : money(cur.value)));
     if (cur.dd && cur.phase === "wager") kids.push(h("div", { class: "text", text: "Double Down!" }));
     else kids.push(h("div", { class: "text", text: cur.text }));
     if (cur.answer) kids.push(h("div", { class: "answer", text: cur.answer }));
